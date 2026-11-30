@@ -1,0 +1,60 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trading AI Pro</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1220;color:white;font-family:Arial,sans-serif}
+header{padding:22px;background:#111c30;text-align:center}
+h1{color:#36d399;margin:0}
+main{padding:18px;max-width:650px;margin:auto}
+.card{background:#17243a;padding:17px;border-radius:14px;margin:14px 0}
+select,input,button{width:100%;padding:13px;border-radius:9px;border:0;margin-top:10px;font-size:16px}
+button{background:#10b981;color:#061b15;font-weight:bold}
+h2{font-size:18px}
+p{color:#cbd5e1}
+footer{text-align:center;padding:20px;color:#94a3b8}
+</style>
+</head>
+<body>
+<header>
+<h1>TRADING AI PRO</h1>
+<p>Tu asistente de análisis de mercados</p>
+</header>
+<main>
+<div class="card">
+<h2>📊 Seleccionar mercado</h2>
+<select id="market">
+<option>Criptomonedas</option>
+<option>Forex</option>
+<option>Acciones</option>
+<option>Índices</option>
+</select>
+<input id="asset" placeholder="Ejemplo: BTCUSDT, EURUSD, AAPL">
+<button onclick="analyze()">Analizar activo</button>
+</div>
+<div class="card">
+<h2>📈 Análisis del mercado</h2>
+<p id="result">Selecciona un activo para comenzar.</p>
+</div>
+<div class="card">
+<h2>🤖 Inteligencia artificial</h2>
+<p>Próximamente conectaremos nuestra IA para estudiar tendencias, estrategias y posibles entradas y salidas.</p>
+</div>
+</main>
+<footer>Trading AI Pro · Versión 1.0</footer>
+<script>
+function analyze(){
+let asset=document.getElementById('asset').value.trim();
+let market=document.getElementById('market').value;
+if(!asset){alert('Introduce un activo');return;}
+document.getElementById('result').innerText=
+'Activo seleccionado: '+asset+' | Mercado: '+market+
+'. Próximamente conectaremos los datos y el análisis técnico.';
+}
+</script>
+</body>
+</html>
