@@ -8,53 +8,69 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0b1220;color:white;font-family:Arial,sans-serif}
-header{padding:22px;background:#111c30;text-align:center}
+header{padding:20px;background:#111c30;text-align:center}
 h1{color:#36d399;margin:0}
-main{padding:18px;max-width:650px;margin:auto}
-.card{background:#17243a;padding:17px;border-radius:14px;margin:14px 0}
-select,input,button{width:100%;padding:13px;border-radius:9px;border:0;margin-top:10px;font-size:16px}
-button{background:#10b981;color:#061b15;font-weight:bold}
+main{padding:15px;max-width:900px;margin:auto}
+.card{background:#17243a;padding:16px;border-radius:14px;margin:14px 0}
 h2{font-size:18px}
 p{color:#cbd5e1}
+select,button{width:100%;padding:13px;border-radius:9px;border:0;margin-top:10px;font-size:16px}
+button{background:#10b981;color:#061b15;font-weight:bold}
+.chart{height:480px;width:100%}
 footer{text-align:center;padding:20px;color:#94a3b8}
 </style>
 </head>
 <body>
 <header>
 <h1>TRADING AI PRO</h1>
-<p>Tu asistente de análisis de mercados</p>
+<p>Tu asistente inteligente de trading</p>
 </header>
 <main>
 <div class="card">
-<h2>📊 Seleccionar mercado</h2>
+<h2>📊 Selecciona tu mercado</h2>
 <select id="market">
-<option>Criptomonedas</option>
-<option>Forex</option>
-<option>Acciones</option>
-<option>Índices</option>
+<option value="BINANCE:BTCUSDT">Bitcoin</option>
+<option value="BINANCE:ETHUSDT">Ethereum</option>
+<option value="FX:EURUSD">EUR/USD</option>
+<option value="NASDAQ:AAPL">Apple</option>
+<option value="NASDAQ:NVDA">NVIDIA</option>
+<option value="SP:SPX">S&P 500</option>
+<option value="OANDA:XAUUSD">Oro</option>
 </select>
-<input id="asset" placeholder="Ejemplo: BTCUSDT, EURUSD, AAPL">
-<button onclick="analyze()">Analizar activo</button>
+<button onclick="changeChart()">Mostrar gráfico</button>
 </div>
 <div class="card">
-<h2>📈 Análisis del mercado</h2>
-<p id="result">Selecciona un activo para comenzar.</p>
+<h2>📈 Gráfico en directo</h2>
+<div id="chart" class="chart"></div>
 </div>
 <div class="card">
-<h2>🤖 Inteligencia artificial</h2>
-<p>Próximamente conectaremos nuestra IA para estudiar tendencias, estrategias y posibles entradas y salidas.</p>
+<h2>🤖 Análisis con inteligencia artificial</h2>
+<p>En el siguiente paso conectaremos nuestra IA para estudiar tendencias, estrategias y posibles entradas y salidas.</p>
 </div>
 </main>
-<footer>Trading AI Pro · Versión 1.0</footer>
+<footer>Trading AI Pro · Versión 1.1</footer>
 <script>
-function analyze(){
-let asset=document.getElementById('asset').value.trim();
-let market=document.getElementById('market').value;
-if(!asset){alert('Introduce un activo');return;}
-document.getElementById('result').innerText=
-'Activo seleccionado: '+asset+' | Mercado: '+market+
-'. Próximamente conectaremos los datos y el análisis técnico.';
+function changeChart(){
+const symbol=document.getElementById('market').value;
+const chart=document.getElementById('chart');
+chart.innerHTML='';
+new TradingView.widget({
+autosize:true,
+symbol:symbol,
+interval:"60",
+timezone:"Europe/Madrid",
+theme:"dark",
+style:"1",
+locale:"es",
+enable_publishing:false,
+allow_symbol_change:true,
+hide_side_toolbar:false,
+container_id:"chart"
+});
 }
+changeChart();
 </script>
+<script src="https://s3.tradingview.com/tv.js"></script>
 </body>
 </html>
+
