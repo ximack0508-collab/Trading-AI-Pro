@@ -4,17 +4,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Trading AI Pro 3.0</title>
+<title>Trading AI Pro 4.0</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0b1220;color:white;font-family:Arial,sans-serif}
-header{padding:20px;background:#111c30;text-align:center}
-h1{color:#36d399;margin:0}
+header{padding:22px;background:#111c30;text-align:center}
+h1{color:#36d399;margin:0;font-size:28px}
 main{padding:15px;max-width:900px;margin:auto}
 .card{background:#17243a;padding:16px;border-radius:14px;margin:14px 0}
-h2{font-size:18px}
-p{color:#cbd5e1}
-select,button,textarea{width:100%;padding:13px;border-radius:9px;border:0;margin-top:10px;font-size:16px}
+h2{font-size:19px}
+p{color:#cbd5e1;line-height:1.5}
+select,button,textarea{width:100%;padding:14px;border-radius:10px;border:0;margin-top:10px;font-size:16px}
 textarea{background:#0b1220;color:white;min-height:110px}
 button{background:#10b981;color:#061b15;font-weight:bold}
 button:disabled{opacity:.5}
@@ -22,22 +22,28 @@ button:disabled{opacity:.5}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .metric{background:#0b1220;padding:14px;border-radius:10px}
 .metric span{display:block;color:#94a3b8;font-size:13px}
-.metric strong{display:block;margin-top:8px;color:#36d399;overflow-wrap:anywhere}
-#answer{white-space:pre-wrap;line-height:1.6}
+.metric strong{display:block;margin-top:8px;font-size:17px;overflow-wrap:anywhere}
+.green{color:#36d399}
+.red{color:#f87171}
+.yellow{color:#fbbf24}
+.neutral{color:#cbd5e1}
+#answer{white-space:pre-wrap;line-height:1.7;overflow-wrap:anywhere}
 footer{text-align:center;padding:20px;color:#94a3b8}
+.note{font-size:13px;color:#94a3b8}
+label{display:block;margin-top:12px}
 </style>
 </head>
 <body>
 
 <header>
 <h1>TRADING AI PRO</h1>
-<p>Inteligencia artificial · Versión 3.0</p>
+<p>Inteligencia artificial · Versión 4.0</p>
 </header>
 
 <main>
 
 <div class="card">
-<h2>📊 Mercado</h2>
+<h2>📊 Mercado financiero</h2>
 
 <select id="market" onchange="changeChart()">
 <option value="BINANCE:BTCUSDT">Bitcoin</option>
@@ -61,54 +67,182 @@ footer{text-align:center;padding:20px;color:#94a3b8}
 </div>
 
 <div class="card">
-<h2>📈 Indicadores técnicos</h2>
+<h2>⚡ Estrategia de trading</h2>
 
-<div class="grid">
-<div class="metric">
-<span>Precio USDT</span>
-<strong id="price">--</strong>
-</div>
-<div class="metric">
-<span>Tendencia</span>
-<strong id="trend">--</strong>
-</div>
-<div class="metric">
-<span>RSI 14</span>
-<strong id="rsi">--</strong>
-</div>
-<div class="metric">
-<span>MACD</span>
-<strong id="macd">--</strong>
-</div>
-<div class="metric">
-<span>EMA 20</span>
-<strong id="ema20">--</strong>
-</div>
-<div class="metric">
-<span>EMA 50</span>
-<strong id="ema50">--</strong>
-</div>
-<div class="metric">
-<span>Soporte estimado</span>
-<strong id="support">--</strong>
-</div>
-<div class="metric">
-<span>Resistencia estimada</span>
-<strong id="resistance">--</strong>
-</div>
-</div>
+<select id="strategy" onchange="changeStrategy()">
+<option value="scalping">Scalping</option>
+<option value="intraday" selected>Intraday</option>
+<option value="swing">Swing Trading</option>
+</select>
+
+<p id="strategyInfo">
+Intraday: análisis de movimientos dentro del día.
+</p>
 
 <button id="auto" onclick="autoAnalyze()">
 🤖 Analizar mercado automáticamente
 </button>
 
+<label>
+<input type="checkbox" id="refresh">
+Actualizar indicadores cada 60 segundos
+</label>
+
 <p id="dataStatus">Datos automáticos: Bitcoin y Ethereum.</p>
+</div>
+
+<div class="card">
+<h2>📈 Indicadores técnicos</h2>
+
+<div class="grid">
+
+<div class="metric">
+<span>Último cierre USDT</span>
+<strong id="price">--</strong>
+</div>
+
+<div class="metric">
+<span>Tendencia</span>
+<strong id="trend">--</strong>
+</div>
+
+<div class="metric">
+<span>RSI 14</span>
+<strong id="rsi">--</strong>
+</div>
+
+<div class="metric">
+<span>MACD</span>
+<strong id="macd">--</strong>
+</div>
+
+<div class="metric">
+<span>Señal MACD</span>
+<strong id="signal">--</strong>
+</div>
+
+<div class="metric">
+<span>Histograma MACD</span>
+<strong id="histogram">--</strong>
+</div>
+
+<div class="metric">
+<span>EMA 20</span>
+<strong id="ema20">--</strong>
+</div>
+
+<div class="metric">
+<span>EMA 50</span>
+<strong id="ema50">--</strong>
+</div>
+
+<div class="metric">
+<span>Soporte estimado</span>
+<strong id="support">--</strong>
+</div>
+
+<div class="metric">
+<span>Resistencia estimada</span>
+<strong id="resistance">--</strong>
+</div>
+
+<div class="metric">
+<span>ATR 14</span>
+<strong id="atr">--</strong>
+</div>
+
+<div class="metric">
+<span>Estado RSI</span>
+<strong id="rsiState">--</strong>
+</div>
+
+</div>
+</div>
+
+<div class="card">
+<h2>🎯 Evaluación técnica</h2>
+<h3 id="evaluation" class="yellow">
+Esperando datos
+</h3>
+<p id="evaluationInfo">
+Pulsa analizar mercado.
+</p>
+</div>
+
+<div class="card">
+<h2 class="green">🟢 Escenario alcista</h2>
+<p class="note">
+Hipótesis de ruptura de resistencia.
+Requiere confirmación.
+</p>
+
+<div class="grid">
+
+<div class="metric">
+<span>Entrada hipotética</span>
+<strong id="longEntry" class="green">--</strong>
+</div>
+
+<div class="metric">
+<span>Stop Loss</span>
+<strong id="longSL" class="red">--</strong>
+</div>
+
+<div class="metric">
+<span>Take Profit 1</span>
+<strong id="longTP1" class="green">--</strong>
+</div>
+
+<div class="metric">
+<span>Take Profit 2</span>
+<strong id="longTP2" class="green">--</strong>
+</div>
+
+</div>
+
+<p id="longRR">Riesgo / beneficio: --</p>
+</div>
+
+<div class="card">
+<h2 class="red">🔴 Escenario bajista</h2>
+<p class="note">
+Hipótesis de ruptura de soporte.
+Requiere confirmación.
+</p>
+
+<div class="grid">
+
+<div class="metric">
+<span>Entrada hipotética</span>
+<strong id="shortEntry" class="red">--</strong>
+</div>
+
+<div class="metric">
+<span>Stop Loss</span>
+<strong id="shortSL" class="yellow">--</strong>
+</div>
+
+<div class="metric">
+<span>Take Profit 1</span>
+<strong id="shortTP1" class="green">--</strong>
+</div>
+
+<div class="metric">
+<span>Take Profit 2</span>
+<strong id="shortTP2" class="green">--</strong>
+</div>
+
+</div>
+
+<p id="shortRR">Riesgo / beneficio: --</p>
 </div>
 
 <div class="card">
 <h2>🤖 Analista Gemini</h2>
 
-<textarea id="question" placeholder="Escribe tu pregunta sobre el mercado o una estrategia"></textarea>
+<textarea id="question"
+placeholder="Pregunta sobre el mercado o tu estrategia">
+</textarea>
 
 <button id="analyze" onclick="manualAnalyze()">
 Analizar con Gemini
@@ -119,34 +253,68 @@ Analizar con Gemini
 </div>
 
 <div class="card">
-<p>Herramienta educativa. Los análisis no garantizan resultados. Verifica los datos antes de operar.</p>
+<p class="note">
+Herramienta educativa. Los escenarios son
+hipotéticos y no constituyen señales garantizadas.
+No incluyen comisiones, deslizamiento ni costes
+de financiación. Las operaciones bajistas pueden
+requerir productos con riesgos adicionales.
+</p>
 </div>
 
 </main>
 
-<footer>Trading AI Pro · Versión 3.0</footer>
+<footer>Trading AI Pro · Versión 4.0</footer>
 
 <script src="https://s3.tradingview.com/tv.js"></script>
 
 <script>
 
-const API_URL = "https://trading-ai-api.ximack0508.workers.dev/";
+const API_URL =
+"https://trading-ai-api.ximack0508.workers.dev/";
 
 const el = id => document.getElementById(id);
 
+let working=false;
+let marketData=null;
+
+const metricIds=[
+"price","trend","rsi","macd","signal",
+"histogram","ema20","ema50","support",
+"resistance","atr","rsiState",
+"longEntry","longSL","longTP1","longTP2",
+"shortEntry","shortSL","shortTP1","shortTP2"
+];
+
+function format(n){
+ return Number(n).toLocaleString("es-ES",{
+  maximumFractionDigits:2
+ });
+}
+
+function setMetric(id,value,color){
+ el(id).textContent=value;
+ if(color)el(id).className=color;
+}
+
 function changeChart(){
 
- el("chart").innerHTML="";
+ marketData=null;
 
- ["price","trend","rsi","macd","ema20","ema50",
- "support","resistance"].forEach(id=>{
+ metricIds.forEach(id=>{
   el(id).textContent="--";
  });
 
+ el("longRR").textContent="Riesgo / beneficio: --";
+ el("shortRR").textContent="Riesgo / beneficio: --";
+ el("evaluation").textContent="Esperando datos";
+ el("evaluation").className="yellow";
+ el("evaluationInfo").textContent="Pulsa analizar mercado.";
  el("answer").textContent="";
  el("status").textContent="IA preparada.";
- el("dataStatus").textContent=
- "Datos automáticos: Bitcoin y Ethereum.";
+ el("dataStatus").textContent="Datos pendientes de actualizar.";
+
+ el("chart").innerHTML="";
 
  new TradingView.widget({
   autosize:true,
@@ -162,9 +330,30 @@ function changeChart(){
  });
 }
 
-function emaSeries(values,period){
+function changeStrategy(){
+
+ const strategy=el("strategy").value;
+
+ const settings={
+  scalping:["5","Scalping: movimientos de corta duración."],
+  intraday:["60","Intraday: movimientos dentro del día."],
+  swing:["240","Swing Trading: movimientos de varios días."]
+ };
+
+ el("interval").value=settings[strategy][0];
+ el("strategyInfo").textContent=settings[strategy][1];
+
+ changeChart();
+}
+
+function last(a){
+ return a[a.length-1];
+}
+
+function ema(values,period){
+
  const k=2/(period+1);
- let result=[values[0]];
+ const result=[values[0]];
 
  for(let i=1;i<values.length;i++){
   result.push(values[i]*k+result[i-1]*(1-k));
@@ -173,28 +362,23 @@ function emaSeries(values,period){
  return result;
 }
 
-function last(values){
- return values[values.length-1];
-}
+function rsiCalc(values,period=14){
 
-function calculateRSI(values,period=14){
-
- let gain=0;
- let loss=0;
+ let gain=0,loss=0;
 
  for(let i=1;i<=period;i++){
-  const diff=values[i]-values[i-1];
-  gain+=Math.max(diff,0);
-  loss+=Math.max(-diff,0);
+  const d=values[i]-values[i-1];
+  gain+=Math.max(d,0);
+  loss+=Math.max(-d,0);
  }
 
  gain/=period;
  loss/=period;
 
  for(let i=period+1;i<values.length;i++){
-  const diff=values[i]-values[i-1];
-  gain=(gain*(period-1)+Math.max(diff,0))/period;
-  loss=(loss*(period-1)+Math.max(-diff,0))/period;
+  const d=values[i]-values[i-1];
+  gain=(gain*(period-1)+Math.max(d,0))/period;
+  loss=(loss*(period-1)+Math.max(-d,0))/period;
  }
 
  if(loss===0)return gain===0?50:100;
@@ -202,16 +386,41 @@ function calculateRSI(values,period=14){
  return 100-100/(1+gain/loss);
 }
 
-function format(n){
- return Number(n).toLocaleString("es-ES",{
-  maximumFractionDigits:2
- });
+function atrCalc(candles,period=14){
+
+ const ranges=[];
+
+ for(let i=1;i<candles.length;i++){
+
+  const high=Number(candles[i][2]);
+  const low=Number(candles[i][3]);
+  const prev=Number(candles[i-1][4]);
+
+  ranges.push(Math.max(
+   high-low,
+   Math.abs(high-prev),
+   Math.abs(low-prev)
+  ));
+ }
+
+ let atr=ranges.slice(0,period)
+ .reduce((a,b)=>a+b,0)/period;
+
+ for(let i=period;i<ranges.length;i++){
+  atr=(atr*(period-1)+ranges[i])/period;
+ }
+
+ return atr;
 }
 
-async function getMarketData(market,timeframe){
+async function getData(){
+
+ const market=el("market").value;
 
  if(!["BINANCE:BTCUSDT","BINANCE:ETHUSDT"].includes(market)){
-  throw new Error("El análisis automático todavía está disponible únicamente para Bitcoin y Ethereum.");
+  throw new Error(
+   "Datos automáticos disponibles para Bitcoin y Ethereum."
+  );
  }
 
  const symbol=market.split(":")[1];
@@ -224,7 +433,7 @@ async function getMarketData(market,timeframe){
   "D":"1d"
  };
 
- const interval=intervals[timeframe];
+ const interval=intervals[el("interval").value];
 
  const url=
  "https://data-api.binance.vision/api/v3/klines?symbol="+
@@ -233,44 +442,54 @@ async function getMarketData(market,timeframe){
  const response=await fetch(url);
 
  if(!response.ok){
-  throw new Error("Error de datos de mercado HTTP "+response.status);
+  throw new Error("Binance HTTP "+response.status);
  }
 
  const raw=await response.json();
 
  if(!Array.isArray(raw)){
-  throw new Error("Datos de mercado no válidos.");
+  throw new Error("Datos no válidos.");
  }
 
  const candles=raw.filter(c=>Number(c[6])<Date.now());
 
  if(candles.length<100){
-  throw new Error("No hay suficientes velas cerradas.");
+  throw new Error("No hay suficientes velas.");
  }
 
  const closes=candles.map(c=>Number(c[4]));
-
  const price=last(closes);
 
- const ema20=last(emaSeries(closes,20));
- const ema50=last(emaSeries(closes,50));
+ const ema20=last(ema(closes,20));
+ const ema50=last(ema(closes,50));
+ const rsi=rsiCalc(closes);
 
- const rsi=calculateRSI(closes);
-
- const fast=emaSeries(closes,12);
- const slow=emaSeries(closes,26);
+ const fast=ema(closes,12);
+ const slow=ema(closes,26);
 
  const macdSeries=fast.map((v,i)=>v-slow[i]);
 
  const macd=last(macdSeries);
- const signal=last(emaSeries(macdSeries,9));
+ const signal=last(ema(macdSeries,9));
+ const histogram=macd-signal;
 
  const recent=candles.slice(-20);
 
- const support=Math.min(...recent.map(c=>Number(c[3])));
- const resistance=Math.max(...recent.map(c=>Number(c[2])));
+ const support=Math.min(
+  ...recent.map(c=>Number(c[3]))
+ );
 
- let trend="Lateral o mixta";
+ const resistance=Math.max(
+  ...recent.map(c=>Number(c[2]))
+ );
+
+ const atr=atrCalc(candles);
+
+ if(!Number.isFinite(atr)||atr<=0){
+  throw new Error("Volatilidad no válida.");
+ }
+
+ let trend="Lateral";
 
  if(price>ema20 && ema20>ema50){
   trend="Alcista";
@@ -280,18 +499,131 @@ async function getMarketData(market,timeframe){
   trend="Bajista";
  }
 
- return {
-  symbol,interval,price,ema20,ema50,
-  rsi,macd,signal,support,resistance,trend,
-  timestamp:new Date(Number(last(candles)[6])).toISOString(),
-  candles:recent.map(c=>({
-   open:Number(c[1]),
-   high:Number(c[2]),
-   low:Number(c[3]),
-   close:Number(c[4]),
-   volume:Number(c[5])
-  }))
+ const strategy=el("strategy").value;
+
+ const factor={
+  scalping:1,
+  intraday:1.5,
+  swing:2
+ }[strategy];
+
+ const risk=atr*factor;
+
+ const longEntry=resistance+atr*0.1;
+ const shortEntry=support-atr*0.1;
+
+ const long={
+  entry:longEntry,
+  sl:longEntry-risk,
+  tp1:longEntry+risk*2,
+  tp2:longEntry+risk*3
  };
+
+ const short={
+  entry:shortEntry,
+  sl:shortEntry+risk,
+  tp1:shortEntry-risk*2,
+  tp2:shortEntry-risk*3
+ };
+
+ return {
+  symbol,interval,strategy,price,
+  ema20,ema50,rsi,macd,signal,
+  histogram,atr,support,resistance,trend,
+  macdPosition:histogram>0?
+   "Por encima de la señal":
+   histogram<0?
+   "Por debajo de la señal":
+   "Igual a la señal",
+  long,short,
+  timestamp:new Date(
+   Number(last(candles)[6])
+  ).toISOString()
+ };
+}
+
+function showData(d){
+
+ ["price","ema20","ema50","support",
+ "resistance","atr","signal","macd"]
+ .forEach(id=>{
+  setMetric(id,format(d[id]),"neutral");
+ });
+
+ setMetric("trend",d.trend,
+  d.trend==="Alcista"?"green":
+  d.trend==="Bajista"?"red":"yellow"
+ );
+
+ setMetric("rsi",format(d.rsi),
+  d.rsi<30||d.rsi>70?"yellow":"neutral"
+ );
+
+ setMetric("histogram",format(d.histogram),
+  d.histogram>0?"green":
+  d.histogram<0?"red":"neutral"
+ );
+
+ setMetric("rsiState",
+  d.rsi<30?"Sobreventa":
+  d.rsi>70?"Sobrecompra":"Neutral",
+  d.rsi<30||d.rsi>70?"yellow":"neutral"
+ );
+
+ el("evaluation").className="yellow";
+ el("evaluation").textContent="Esperar confirmación";
+
+ el("evaluationInfo").textContent=
+  "Tendencia "+d.trend.toLowerCase()+
+  ". MACD: "+d.macdPosition+
+  ". Los indicadores no confirman por sí solos una entrada.";
+
+ function showScenario(prefix,s){
+
+  if(s.entry<=0||s.sl<=0||s.tp1<=0||s.tp2<=0){
+
+   ["Entry","SL","TP1","TP2"].forEach(id=>{
+    el(prefix+id).textContent="--";
+   });
+
+   el(prefix+"RR").textContent=
+   "Escenario no válido.";
+
+   return;
+  }
+
+  el(prefix+"Entry").textContent=format(s.entry);
+  el(prefix+"SL").textContent=format(s.sl);
+  el(prefix+"TP1").textContent=format(s.tp1);
+  el(prefix+"TP2").textContent=format(s.tp2);
+
+  const risk=Math.abs(s.entry-s.sl);
+  const reward1=Math.abs(s.tp1-s.entry);
+  const reward2=Math.abs(s.tp2-s.entry);
+
+  el(prefix+"RR").textContent=
+   "Riesgo / beneficio teórico: 1:"+
+   (reward1/risk).toFixed(2)+
+   " (TP1) · 1:"+
+   (reward2/risk).toFixed(2)+" (TP2)";
+ }
+
+ showScenario("long",d.long);
+ showScenario("short",d.short);
+
+ el("dataStatus").textContent=
+  "Binance · Última vela cerrada: "+
+  new Date(d.timestamp).toLocaleString("es-ES");
+}
+
+function busy(value){
+
+ working=value;
+
+ ["auto","analyze","market","interval","strategy"]
+ .forEach(id=>{
+  el(id).disabled=value;
+ });
 }
 
 async function askGemini(prompt){
@@ -312,7 +644,7 @@ async function askGemini(prompt){
  try{
   data=JSON.parse(raw);
  }catch{
-  throw new Error("Respuesta no válida de Cloudflare. HTTP "+response.status);
+  throw new Error("Respuesta no válida. HTTP "+response.status);
  }
 
  if(!response.ok){
@@ -323,61 +655,47 @@ async function askGemini(prompt){
   throw new Error("Gemini no devolvió texto.");
  }
 
- el("answer").textContent=data.answer;
- el("status").textContent="Análisis recibido correctamente.";
-}
+ const clean=String(data.answer)
+  .replace(/^#{1,6}\s+/gm,"")
+  .replace(/\*\*/g,"")
+  .replace(/^\s*\*\s+/gm,"• ");
 
-function busy(value){
- ["auto","analyze","market","interval"].forEach(id=>{
-  el(id).disabled=value;
- });
+ el("answer").textContent=clean;
+ el("status").textContent="Análisis recibido correctamente.";
 }
 
 async function autoAnalyze(){
 
+ if(working)return;
+
  busy(true);
 
- el("dataStatus").textContent="Obteniendo datos del mercado...";
+ el("dataStatus").textContent="Obteniendo datos...";
  el("answer").textContent="";
 
  try{
 
-  const data=await getMarketData(
-   el("market").value,
-   el("interval").value
+  marketData=await getData();
+
+  showData(marketData);
+
+  await askGemini(
+   "Analista técnico educativo. Responde en español "+
+   "con texto claro y sin Markdown. "+
+   "Utiliza exclusivamente estos datos: "+
+   JSON.stringify(marketData)+
+   ". Respeta la tendencia y macdPosition ya calculadas. "+
+   "Explica RSI, EMA, MACD y ATR. "+
+   "Explica los escenarios hipotéticos alcista y bajista, "+
+   "sus condiciones de confirmación y sus riesgos. "+
+   "No inventes precios ni modifiques los niveles calculados. "+
+   "No presentes las hipótesis como órdenes de compra o venta. "+
+   "Aclara cuándo esperar y qué invalidaría cada escenario."
   );
-
-  ["price","rsi","macd","ema20","ema50",
-  "support","resistance"].forEach(id=>{
-   el(id).textContent=format(data[id]);
-  });
-
-  el("trend").textContent=data.trend;
-
-  el("dataStatus").textContent=
-   "Fuente: Binance. Última vela cerrada: "+
-   new Date(data.timestamp).toLocaleString("es-ES");
-
-  const prompt=
-   "Actúa como analista técnico educativo. "+
-   "Responde en español usando exclusivamente estos datos: "+
-   JSON.stringify(data)+
-   ". Explica tendencia, RSI, EMA y MACD. "+
-   "Identifica soportes y resistencias estimados. "+
-   "Describe escenarios alcista y bajista, "+
-   "posibles entradas condicionadas a confirmación, "+
-   "stop loss, take profit y relación riesgo beneficio. "+
-   "Indica cuándo sería prudente esperar. "+
-   "No inventes precios ni noticias. "+
-   "Aclara que son escenarios hipotéticos, no señales garantizadas.";
-
-  await askGemini(prompt);
 
  }catch(error){
 
   el("status").textContent="Error: "+error.message;
-  el("dataStatus").textContent=
-   "Consulta el mensaje de estado del analista.";
 
  }finally{
   busy(false);
@@ -386,10 +704,12 @@ async function autoAnalyze(){
 
 async function manualAnalyze(){
 
+ if(working)return;
+
  const question=el("question").value.trim();
 
  if(!question){
-  el("status").textContent="Escribe primero una pregunta.";
+  el("status").textContent="Escribe una pregunta.";
   return;
  }
 
@@ -397,13 +717,17 @@ async function manualAnalyze(){
 
  try{
 
+  const context=marketData?
+   JSON.stringify(marketData):
+   "No hay datos técnicos disponibles.";
+
   await askGemini(
    "Activo: "+el("market").value+
-   ". Temporalidad: "+el("interval").value+
-   ". Consulta: "+question+
-   ". Responde en español. "+
-   "No tienes datos actuales del gráfico en esta consulta. "+
-   "No inventes precios ni datos."
+   ". Estrategia: "+el("strategy").value+
+   ". Últimos datos obtenidos: "+context+
+   ". Pregunta: "+question+
+   ". Responde en español sin Markdown. "+
+   "No inventes datos. Indica la antigüedad de los datos."
   );
 
  }catch(error){
@@ -413,13 +737,31 @@ async function manualAnalyze(){
  }
 }
 
+setInterval(async()=>{
+
+ if(!el("refresh").checked||working||document.hidden)return;
+
+ busy(true);
+
+ try{
+
+  marketData=await getData();
+  showData(marketData);
+
+  el("answer").textContent="";
+  el("status").textContent=
+   "Indicadores actualizados. Pulsa analizar para consultar a Gemini.";
+
+ }catch(error){
+  el("dataStatus").textContent="Error: "+error.message;
+ }finally{
+  busy(false);
+ }
+
+},60000);
+
 changeChart();
 
 </script>
 </body>
 </html>
-
-
-
-
-
