@@ -88,10 +88,7 @@ async function analyzeMarket(){
   return;
  }
 
- if(API_URL.includes("https://trading-ai-api.ximack0508.workers.dev/")){
-  status.textContent="Falta configurar la dirección de Cloudflare.";
-  return;
- }
+
 
  button.disabled=true;
  status.textContent="Gemini está analizando...";
