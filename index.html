@@ -301,6 +301,36 @@ const API_URL =
 const el = id => document.getElementById(id);
 
 let working=false;
+ 
+let appPassword = "";
+
+function loginApp(){
+
+ const password = el("appPassword").value;
+
+ if(!password){
+  el("loginStatus").textContent =
+   "Introduce tu contraseña.";
+  return;
+ }
+
+ appPassword = password;
+
+ el("appPassword").value = "";
+ el("loginStatus").textContent = "";
+ el("loginScreen").style.display = "none";
+}
+
+function logoutApp(){
+
+ appPassword = "";
+
+ el("answer").textContent = "";
+ el("question").value = "";
+ el("status").textContent = "Sesión cerrada.";
+ el("loginScreen").style.display = "flex";
+}
+
 let marketData=null;
 
 const metricIds=[
