@@ -14,9 +14,12 @@ main{padding:15px;max-width:900px;margin:auto}
 .card{background:#17243a;padding:16px;border-radius:14px;margin:14px 0}
 h2{font-size:18px}
 p{color:#cbd5e1}
-select,button{width:100%;padding:13px;border-radius:9px;border:0;margin-top:10px;font-size:16px}
+select,button,textarea{width:100%;padding:13px;border-radius:9px;border:0;margin-top:10px;font-size:16px}
+textarea{background:#0b1220;color:white;min-height:110px;resize:vertical}
 button{background:#10b981;color:#061b15;font-weight:bold}
-.chart{height:480px;width:100%}
+button:disabled{opacity:.5}
+.chart{height:450px;width:100%}
+#answer{white-space:pre-wrap;line-height:1.6}
 footer{text-align:center;padding:20px;color:#94a3b8}
 </style>
 </head>
@@ -28,7 +31,7 @@ footer{text-align:center;padding:20px;color:#94a3b8}
 <main>
 <div class="card">
 <h2>📊 Selecciona tu mercado</h2>
-<select id="market">
+<select id="market" onchange="changeChart()">
 <option value="BINANCE:BTCUSDT">Bitcoin</option>
 <option value="BINANCE:ETHUSDT">Ethereum</option>
 <option value="FX:EURUSD">EUR/USD</option>
@@ -37,41 +40,94 @@ footer{text-align:center;padding:20px;color:#94a3b8}
 <option value="SP:SPX">S&P 500</option>
 <option value="OANDA:XAUUSD">Oro</option>
 </select>
-<button onclick="changeChart()">Mostrar gráfico</button>
-</div>
-<div class="card">
-<h2>📈 Gráfico en directo</h2>
 <div id="chart" class="chart"></div>
 </div>
+
 <div class="card">
-<h2>🤖 Análisis con inteligencia artificial</h2>
-<p>En el siguiente paso conectaremos nuestra IA para estudiar tendencias, estrategias y posibles entradas y salidas.</p>
+<h2>🤖 Analista de inteligencia artificial</h2>
+<p>Escribe qué quieres analizar. Puedes indicar temporalidad, precio y lo que observas en el gráfico.</p>
+<textarea id="question" placeholder="Ejemplo: Analiza BTCUSDT en temporalidad de 1 hora. Quiero conocer la tendencia, soportes, resistencias y posibles entradas y salidas."></textarea>
+<button id="analyze" onclick="analyzeMarket()">Analizar con Gemini</button>
+<p id="status">IA preparada para analizar.</p>
+<div id="answer"></div>
 </div>
 </main>
-<footer>Trading AI Pro · Versión 1.1</footer>
+<footer>Trading AI Pro · Versión 2.0</footer>
+
+<script src="https://s3.tradingview.com/tv.js"></script>
 <script>
+const API_URL = "PEGA_AQUI_TU_URL_DE_CLOUDFLARE";
+
 function changeChart(){
-const symbol=document.getElementById('market').value;
-const chart=document.getElementById('chart');
-chart.innerHTML='';
-new TradingView.widget({
-autosize:true,
-symbol:symbol,
-interval:"60",
-timezone:"Europe/Madrid",
-theme:"dark",
-style:"1",
-locale:"es",
-enable_publishing:false,
-allow_symbol_change:true,
-hide_side_toolbar:false,
-container_id:"chart"
-});
+ const symbol=document.getElementById("market").value;
+ const chart=document.getElementById("chart");
+ chart.innerHTML="";
+ new TradingView.widget({
+  autosize:true,
+  symbol:symbol,
+  interval:"60",
+  timezone:"Europe/Madrid",
+  theme:"dark",
+  style:"1",
+  locale:"es",
+  enable_publishing:false,
+  allow_symbol_change:true,
+  container_id:"chart"
+ });
 }
+
+async function analyzeMarket(){
+ const question=document.getElementById("question").value.trim();
+ const symbol=document.getElementById("market").value;
+ const status=document.getElementById("status");
+ const answer=document.getElementById("answer");
+ const button=document.getElementById("analyze");
+
+ if(!question){
+  status.textContent="Escribe primero qué quieres analizar.";
+  return;
+ }
+
+ if(API_URL.includes("PEGA_AQUI")){
+  status.textContent="Falta configurar la dirección de Cloudflare.";
+  return;
+ }
+
+ button.disabled=true;
+ status.textContent="Gemini está analizando...";
+ answer.textContent="";
+
+ try{
+  const response=await fetch(API_URL,{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({
+    prompt:"Activo seleccionado: "+symbol+
+    ". Consulta: "+question+
+    ". Responde en español, explica las incertidumbres y no inventes precios ni datos."
+   })
+  });
+
+  const data=await response.json();
+
+  if(!response.ok){
+   throw new Error(data.error||"Error de conexión");
+  }
+
+  answer.textContent=data.answer||"No se recibió respuesta.";
+  status.textContent="Análisis recibido correctamente.";
+
+ }catch(error){
+  status.textContent="No se pudo completar el análisis: "+error.message;
+ }finally{
+  button.disabled=false;
+ }
+}
+
 changeChart();
 </script>
-<script src=https://trading-ai-api.ximack0508.workers.dev/
 </body>
 </html>
+
 
 
