@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Trading AI Pro</title>
+<title>Trading AI Pro 3.0</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0b1220;color:white;font-family:Arial,sans-serif}
@@ -15,22 +15,30 @@ main{padding:15px;max-width:900px;margin:auto}
 h2{font-size:18px}
 p{color:#cbd5e1}
 select,button,textarea{width:100%;padding:13px;border-radius:9px;border:0;margin-top:10px;font-size:16px}
-textarea{background:#0b1220;color:white;min-height:110px;resize:vertical}
+textarea{background:#0b1220;color:white;min-height:110px}
 button{background:#10b981;color:#061b15;font-weight:bold}
 button:disabled{opacity:.5}
 .chart{height:450px;width:100%}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.metric{background:#0b1220;padding:14px;border-radius:10px}
+.metric span{display:block;color:#94a3b8;font-size:13px}
+.metric strong{display:block;margin-top:8px;color:#36d399;overflow-wrap:anywhere}
 #answer{white-space:pre-wrap;line-height:1.6}
 footer{text-align:center;padding:20px;color:#94a3b8}
 </style>
 </head>
 <body>
+
 <header>
 <h1>TRADING AI PRO</h1>
-<p>Tu asistente inteligente de trading</p>
+<p>Inteligencia artificial · Versión 3.0</p>
 </header>
+
 <main>
+
 <div class="card">
-<h2>📊 Selecciona tu mercado</h2>
+<h2>📊 Mercado</h2>
+
 <select id="market" onchange="changeChart()">
 <option value="BINANCE:BTCUSDT">Bitcoin</option>
 <option value="BINANCE:ETHUSDT">Ethereum</option>
@@ -40,91 +48,377 @@ footer{text-align:center;padding:20px;color:#94a3b8}
 <option value="SP:SPX">S&P 500</option>
 <option value="OANDA:XAUUSD">Oro</option>
 </select>
+
+<select id="interval" onchange="changeChart()">
+<option value="5">5 minutos</option>
+<option value="15">15 minutos</option>
+<option value="60" selected>1 hora</option>
+<option value="240">4 horas</option>
+<option value="D">1 día</option>
+</select>
+
 <div id="chart" class="chart"></div>
 </div>
 
 <div class="card">
-<h2>🤖 Analista de inteligencia artificial</h2>
-<p>Escribe qué quieres analizar. Puedes indicar temporalidad, precio y lo que observas en el gráfico.</p>
-<textarea id="question" placeholder="Ejemplo: Analiza BTCUSDT en temporalidad de 1 hora. Quiero conocer la tendencia, soportes, resistencias y posibles entradas y salidas."></textarea>
-<button id="analyze" onclick="analyzeMarket()">Analizar con Gemini</button>
-<p id="status">IA preparada para analizar.</p>
+<h2>📈 Indicadores técnicos</h2>
+
+<div class="grid">
+<div class="metric">
+<span>Precio USDT</span>
+<strong id="price">--</strong>
+</div>
+<div class="metric">
+<span>Tendencia</span>
+<strong id="trend">--</strong>
+</div>
+<div class="metric">
+<span>RSI 14</span>
+<strong id="rsi">--</strong>
+</div>
+<div class="metric">
+<span>MACD</span>
+<strong id="macd">--</strong>
+</div>
+<div class="metric">
+<span>EMA 20</span>
+<strong id="ema20">--</strong>
+</div>
+<div class="metric">
+<span>EMA 50</span>
+<strong id="ema50">--</strong>
+</div>
+<div class="metric">
+<span>Soporte estimado</span>
+<strong id="support">--</strong>
+</div>
+<div class="metric">
+<span>Resistencia estimada</span>
+<strong id="resistance">--</strong>
+</div>
+</div>
+
+<button id="auto" onclick="autoAnalyze()">
+🤖 Analizar mercado automáticamente
+</button>
+
+<p id="dataStatus">Datos automáticos: Bitcoin y Ethereum.</p>
+</div>
+
+<div class="card">
+<h2>🤖 Analista Gemini</h2>
+
+<textarea id="question" placeholder="Escribe tu pregunta sobre el mercado o una estrategia"></textarea>
+
+<button id="analyze" onclick="manualAnalyze()">
+Analizar con Gemini
+</button>
+
+<p id="status">IA preparada.</p>
 <div id="answer"></div>
 </div>
+
+<div class="card">
+<p>Herramienta educativa. Los análisis no garantizan resultados. Verifica los datos antes de operar.</p>
+</div>
+
 </main>
-<footer>Trading AI Pro · Versión 2.0</footer>
+
+<footer>Trading AI Pro · Versión 3.0</footer>
 
 <script src="https://s3.tradingview.com/tv.js"></script>
+
 <script>
+
 const API_URL = "https://trading-ai-api.ximack0508.workers.dev/";
 
+const el = id => document.getElementById(id);
+
 function changeChart(){
- const symbol=document.getElementById("market").value;
- const chart=document.getElementById("chart");
- chart.innerHTML="";
+
+ el("chart").innerHTML="";
+
+ ["price","trend","rsi","macd","ema20","ema50",
+ "support","resistance"].forEach(id=>{
+  el(id).textContent="--";
+ });
+
+ el("answer").textContent="";
+ el("status").textContent="IA preparada.";
+ el("dataStatus").textContent=
+ "Datos automáticos: Bitcoin y Ethereum.";
+
  new TradingView.widget({
   autosize:true,
-  symbol:symbol,
-  interval:"60",
+  symbol:el("market").value,
+  interval:el("interval").value,
   timezone:"Europe/Madrid",
   theme:"dark",
   style:"1",
   locale:"es",
   enable_publishing:false,
-  allow_symbol_change:true,
+  allow_symbol_change:false,
   container_id:"chart"
  });
 }
 
-async function analyzeMarket(){
- const question=document.getElementById("question").value.trim();
- const symbol=document.getElementById("market").value;
- const status=document.getElementById("status");
- const answer=document.getElementById("answer");
- const button=document.getElementById("analyze");
+function emaSeries(values,period){
+ const k=2/(period+1);
+ let result=[values[0]];
+
+ for(let i=1;i<values.length;i++){
+  result.push(values[i]*k+result[i-1]*(1-k));
+ }
+
+ return result;
+}
+
+function last(values){
+ return values[values.length-1];
+}
+
+function calculateRSI(values,period=14){
+
+ let gain=0;
+ let loss=0;
+
+ for(let i=1;i<=period;i++){
+  const diff=values[i]-values[i-1];
+  gain+=Math.max(diff,0);
+  loss+=Math.max(-diff,0);
+ }
+
+ gain/=period;
+ loss/=period;
+
+ for(let i=period+1;i<values.length;i++){
+  const diff=values[i]-values[i-1];
+  gain=(gain*(period-1)+Math.max(diff,0))/period;
+  loss=(loss*(period-1)+Math.max(-diff,0))/period;
+ }
+
+ if(loss===0)return gain===0?50:100;
+
+ return 100-100/(1+gain/loss);
+}
+
+function format(n){
+ return Number(n).toLocaleString("es-ES",{
+  maximumFractionDigits:2
+ });
+}
+
+async function getMarketData(market,timeframe){
+
+ if(!["BINANCE:BTCUSDT","BINANCE:ETHUSDT"].includes(market)){
+  throw new Error("El análisis automático todavía está disponible únicamente para Bitcoin y Ethereum.");
+ }
+
+ const symbol=market.split(":")[1];
+
+ const intervals={
+  "5":"5m",
+  "15":"15m",
+  "60":"1h",
+  "240":"4h",
+  "D":"1d"
+ };
+
+ const interval=intervals[timeframe];
+
+ const url=
+ "https://data-api.binance.vision/api/v3/klines?symbol="+
+ symbol+"&interval="+interval+"&limit=250";
+
+ const response=await fetch(url);
+
+ if(!response.ok){
+  throw new Error("Error de datos de mercado HTTP "+response.status);
+ }
+
+ const raw=await response.json();
+
+ if(!Array.isArray(raw)){
+  throw new Error("Datos de mercado no válidos.");
+ }
+
+ const candles=raw.filter(c=>Number(c[6])<Date.now());
+
+ if(candles.length<100){
+  throw new Error("No hay suficientes velas cerradas.");
+ }
+
+ const closes=candles.map(c=>Number(c[4]));
+
+ const price=last(closes);
+
+ const ema20=last(emaSeries(closes,20));
+ const ema50=last(emaSeries(closes,50));
+
+ const rsi=calculateRSI(closes);
+
+ const fast=emaSeries(closes,12);
+ const slow=emaSeries(closes,26);
+
+ const macdSeries=fast.map((v,i)=>v-slow[i]);
+
+ const macd=last(macdSeries);
+ const signal=last(emaSeries(macdSeries,9));
+
+ const recent=candles.slice(-20);
+
+ const support=Math.min(...recent.map(c=>Number(c[3])));
+ const resistance=Math.max(...recent.map(c=>Number(c[2])));
+
+ let trend="Lateral o mixta";
+
+ if(price>ema20 && ema20>ema50){
+  trend="Alcista";
+ }
+
+ if(price<ema20 && ema20<ema50){
+  trend="Bajista";
+ }
+
+ return {
+  symbol,interval,price,ema20,ema50,
+  rsi,macd,signal,support,resistance,trend,
+  timestamp:new Date(Number(last(candles)[6])).toISOString(),
+  candles:recent.map(c=>({
+   open:Number(c[1]),
+   high:Number(c[2]),
+   low:Number(c[3]),
+   close:Number(c[4]),
+   volume:Number(c[5])
+  }))
+ };
+}
+
+async function askGemini(prompt){
+
+ el("status").textContent="Gemini está analizando...";
+ el("answer").textContent="";
+
+ const response=await fetch(API_URL,{
+  method:"POST",
+  headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({prompt})
+ });
+
+ const raw=await response.text();
+
+ let data;
+
+ try{
+  data=JSON.parse(raw);
+ }catch{
+  throw new Error("Respuesta no válida de Cloudflare. HTTP "+response.status);
+ }
+
+ if(!response.ok){
+  throw new Error(data.error||"Error de Gemini");
+ }
+
+ if(!data.answer){
+  throw new Error("Gemini no devolvió texto.");
+ }
+
+ el("answer").textContent=data.answer;
+ el("status").textContent="Análisis recibido correctamente.";
+}
+
+function busy(value){
+ ["auto","analyze","market","interval"].forEach(id=>{
+  el(id).disabled=value;
+ });
+}
+
+async function autoAnalyze(){
+
+ busy(true);
+
+ el("dataStatus").textContent="Obteniendo datos del mercado...";
+ el("answer").textContent="";
+
+ try{
+
+  const data=await getMarketData(
+   el("market").value,
+   el("interval").value
+  );
+
+  ["price","rsi","macd","ema20","ema50",
+  "support","resistance"].forEach(id=>{
+   el(id).textContent=format(data[id]);
+  });
+
+  el("trend").textContent=data.trend;
+
+  el("dataStatus").textContent=
+   "Fuente: Binance. Última vela cerrada: "+
+   new Date(data.timestamp).toLocaleString("es-ES");
+
+  const prompt=
+   "Actúa como analista técnico educativo. "+
+   "Responde en español usando exclusivamente estos datos: "+
+   JSON.stringify(data)+
+   ". Explica tendencia, RSI, EMA y MACD. "+
+   "Identifica soportes y resistencias estimados. "+
+   "Describe escenarios alcista y bajista, "+
+   "posibles entradas condicionadas a confirmación, "+
+   "stop loss, take profit y relación riesgo beneficio. "+
+   "Indica cuándo sería prudente esperar. "+
+   "No inventes precios ni noticias. "+
+   "Aclara que son escenarios hipotéticos, no señales garantizadas.";
+
+  await askGemini(prompt);
+
+ }catch(error){
+
+  el("status").textContent="Error: "+error.message;
+  el("dataStatus").textContent=
+   "Consulta el mensaje de estado del analista.";
+
+ }finally{
+  busy(false);
+ }
+}
+
+async function manualAnalyze(){
+
+ const question=el("question").value.trim();
 
  if(!question){
-  status.textContent="Escribe primero qué quieres analizar.";
+  el("status").textContent="Escribe primero una pregunta.";
   return;
  }
 
-
-
- button.disabled=true;
- status.textContent="Gemini está analizando...";
- answer.textContent="";
+ busy(true);
 
  try{
-  const response=await fetch(API_URL,{
-   method:"POST",
-   headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({
-    prompt:"Activo seleccionado: "+symbol+
-    ". Consulta: "+question+
-    ". Responde en español, explica las incertidumbres y no inventes precios ni datos."
-   })
-  });
 
-  const data=await response.json();
-
-  if(!response.ok){
-   throw new Error(data.error||"Error de conexión");
-  }
-
-  answer.textContent=data.answer||"No se recibió respuesta.";
-  status.textContent="Análisis recibido correctamente.";
+  await askGemini(
+   "Activo: "+el("market").value+
+   ". Temporalidad: "+el("interval").value+
+   ". Consulta: "+question+
+   ". Responde en español. "+
+   "No tienes datos actuales del gráfico en esta consulta. "+
+   "No inventes precios ni datos."
+  );
 
  }catch(error){
-  status.textContent="No se pudo completar el análisis: "+error.message;
+  el("status").textContent="Error: "+error.message;
  }finally{
-  button.disabled=false;
+  busy(false);
  }
 }
 
 changeChart();
+
 </script>
 </body>
 </html>
+
 
 
 
