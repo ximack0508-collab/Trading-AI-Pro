@@ -1304,6 +1304,175 @@ function clearTrades(){
 }
 
 showTrades();
+ const JOURNAL_KEY = "tradingAIJournal";
+
+function getTrades(){
+  try{
+    return JSON.parse(
+      localStorage.getItem(JOURNAL_KEY) || "[]"
+    );
+  }catch{
+    return [];
+  }
+}
+
+function saveTrade(){
+
+  const field = id =>
+    document.getElementById(id).value;
+
+  const asset = field("journalAsset")
+    .trim().toUpperCase();
+
+  const side = field("journalSide");
+  const entry = Number(field("journalEntry"));
+  const exit = Number(field("journalExit"));
+  const capital = Number(field("journalCapital"));
+  const leverage = Number(field("journalLeverage"));
+
+  if(!asset ||
+    ![entry,exit,capital,leverage].every(
+      n => Number.isFinite(n) && n > 0
+    ) || leverage < 1){
+
+    alert("Completa los datos correctamente.");
+    return;
+  }
+
+  const direction = side === "LONG" ? 1 : -1;
+
+  const pnl = direction *
+    ((exit-entry)/entry) *
+    capital * leverage;
+
+  if(!Number.isFinite(pnl)){
+    alert("Revisa los valores introducidos.");
+    return;
+  }
+
+  const trades = getTrades();
+
+  trades.unshift({
+    date: new Date().toLocaleString("es-ES"),
+    asset,
+    side,
+    entry,
+    exit,
+    capital,
+    leverage,
+    sl: field("journalSL"),
+    tp: field("journalTP"),
+    notes: field("journalNotes"),
+    pnl
+  });
+
+  try{
+    localStorage.setItem(
+      JOURNAL_KEY,
+      JSON.stringify(trades)
+    );
+
+    showTrades();
+    alert("Operación guardada correctamente.");
+
+  }catch{
+    alert("No se pudo guardar la operación.");
+  }
+}
+
+function showTrades(){
+
+  const trades = getTrades();
+
+  const wins = trades.filter(t => t.pnl > 0);
+  const losses = trades.filter(t => t.pnl < 0);
+
+  const profit = wins.reduce(
+    (sum,t) => sum+t.pnl,0
+  );
+
+  const loss = losses.reduce(
+    (sum,t) => sum+t.pnl,0
+  );
+
+  const winrate = trades.length
+    ? wins.length/trades.length*100 : 0;
+
+  const stats = document
+    .getElementById("journalStats");
+
+  stats.innerHTML = `
+    <p>Operaciones: ${trades.length}</p>
+    <p>Aciertos: ${winrate.toFixed(1)}%</p>
+    <p style="color:#34d399">
+      Beneficios: ${profit.toFixed(2)} USDT
+    </p>
+    <p style="color:#f87171">
+      Pérdidas: ${loss.toFixed(2)} USDT
+    </p>
+    <p>Resultado neto:
+      ${(profit+loss).toFixed(2)} USDT
+    </p>
+  `;
+
+  const list = document
+    .getElementById("journalList");
+
+  list.textContent = "";
+
+  if(!trades.length){
+    list.textContent =
+      "Todavía no hay operaciones.";
+    return;
+  }
+
+  trades.forEach(t => {
+
+    const card = document.createElement("details");
+
+    card.style.cssText =
+      "background:#0d1321;padding:15px;" +
+      "margin:10px 0;border-radius:12px;";
+
+    const title = document.createElement("summary");
+
+    title.textContent =
+      t.asset+" | "+t.side+" | "+
+      t.pnl.toFixed(2)+" USDT";
+
+    title.style.color =
+      t.pnl >= 0 ? "#34d399" : "#f87171";
+
+    const content = document.createElement("p");
+
+    content.style.whiteSpace = "pre-wrap";
+
+    content.textContent = [
+      "Fecha: "+t.date,
+      "Entrada: "+t.entry,
+      "Salida: "+t.exit,
+      "Capital: "+t.capital+" USDT",
+      "Apalancamiento: x"+t.leverage,
+      "Stop Loss: "+t.sl,
+      "Take Profit: "+t.tp,
+      "Observaciones: "+t.notes
+    ].join("\n");
+
+    card.appendChild(title);
+    card.appendChild(content);
+    list.appendChild(card);
+  });
+}
+
+function clearTrades(){
+
+  if(confirm("¿Borrar todas las operaciones?")){
+    localStorage.removeItem(JOURNAL_KEY);
+    showTrades();
+  }
+}
+
+showTrades();
 </script>
 </body>
 </html>
