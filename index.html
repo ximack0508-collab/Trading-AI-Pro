@@ -5,7 +5,20 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trading AI Pro 4.0</title>
-<style>
+#loginScreen {
+ position: fixed !important;
+ inset: 0 !important;
+ width: 100% !important;
+ height: 100% !important;
+ z-index: 999999 !important;
+ background: #0b1220 !important;
+ overflow-y: auto;
+}
+
+body:has(#loginScreen:not([style*="display: none"])) {
+ overflow: hidden !important;
+}
+ <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0b1220;color:white;font-family:Arial,sans-serif}
 header{padding:22px;background:#111c30;text-align:center}
