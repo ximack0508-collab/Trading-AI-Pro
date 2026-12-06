@@ -458,6 +458,35 @@ placeholder="Motivo de la operación...">
 style="background:#dc2626;color:white">
 🗑️ Borrar operaciones
 </button>
+ <hr style="margin:25px 0">
+
+<h2>🔔 Radar de oportunidades</h2>
+
+<p id="radarStatus" style="color:#fbbf24">
+Radar desactivado
+</p>
+
+<button onclick="startRadar()"
+style="background:#10b981;color:#052e26">
+🔔 Activar radar automático
+</button>
+
+<button onclick="stopRadar()"
+style="background:#dc2626;color:white">
+⏹️ Detener radar
+</button>
+
+<p id="radarLastUpdate">
+Última comprobación: pendiente
+</p>
+
+<h3>📡 Señales detectadas</h3>
+
+<div id="radarSignals"
+style="background:#0d1321;
+padding:15px;border-radius:12px">
+Todavía no hay señales.
+</div>
 </div>
 
 <div class="card">
@@ -1473,6 +1502,230 @@ function clearTrades(){
 }
 
 showTrades();
+ let radarTimer = null;
+let radarVersion = 0;
+
+const radarAssets = [
+  "BTCUSDT",
+  "ETHUSDT",
+  "SOLUSDT",
+  "BNBUSDT",
+  "XRPUSDT"
+];
+
+function radarEMA(values, period){
+
+  const k = 2 / (period + 1);
+  let ema = values[0];
+
+  return values.map((price,i) => {
+    if(i > 0){
+      ema = price*k + ema*(1-k);
+    }
+    return ema;
+  });
+}
+
+function radarRSI(values){
+
+  let gain = 0;
+  let loss = 0;
+
+  for(let i=values.length-14;
+      i<values.length;i++){
+
+    const change = values[i]-values[i-1];
+
+    if(change > 0) gain += change;
+    else loss -= change;
+  }
+
+  if(gain === 0 && loss === 0) return 50;
+  if(loss === 0) return 100;
+
+  return 100-100/(1+gain/loss);
+}
+
+async function scanRadar(version){
+
+  const panel = document
+    .getElementById("radarSignals");
+
+  const signals = [];
+  let errors = 0;
+
+  for(const asset of radarAssets){
+
+    if(version !== radarVersion) return;
+
+    try{
+
+      const url =
+        "https://api.binance.com/api/v3/klines"+
+        "?symbol="+asset+
+        "&interval=15m&limit=200";
+
+      const response = await fetch(url);
+
+      if(!response.ok){
+        throw new Error("Error de Binance");
+      }
+
+      const candles = await response.json();
+
+      if(!Array.isArray(candles) ||
+         candles.length < 60){
+        throw new Error("Datos insuficientes");
+      }
+
+      const closed = candles.slice(0,-1);
+
+      const prices = closed.map(
+        c => Number(c[4])
+      );
+
+      const ema20 = radarEMA(prices,20);
+      const ema50 = radarEMA(prices,50);
+
+      const fast = radarEMA(prices,12);
+      const slow = radarEMA(prices,26);
+
+      const macd = fast.map(
+        (v,i) => v-slow[i]
+      );
+
+      const signal = radarEMA(macd,9);
+      const rsi = radarRSI(prices);
+
+      const i = prices.length-1;
+
+      const price = prices[i];
+
+      const previous = closed.slice(-21,-1);
+
+      const resistance = Math.max(
+        ...previous.map(c => Number(c[2]))
+      );
+
+      const support = Math.min(
+        ...previous.map(c => Number(c[3]))
+      );
+
+      const add = (message,color) => {
+        signals.push({
+          asset,message,color,price
+        });
+      };
+
+      if(ema20[i]>ema50[i] &&
+         ema20[i-1]<=ema50[i-1]){
+        add("Cruce alcista EMA","#34d399");
+      }
+
+      if(ema20[i]<ema50[i] &&
+         ema20[i-1]>=ema50[i-1]){
+        add("Cruce bajista EMA","#f87171");
+      }
+
+      if(macd[i]>signal[i] &&
+         macd[i-1]<=signal[i-1]){
+        add("Cruce alcista MACD","#34d399");
+      }
+
+      if(macd[i]<signal[i] &&
+         macd[i-1]>=signal[i-1]){
+        add("Cruce bajista MACD","#f87171");
+      }
+
+      if(rsi>=70){
+        add("RSI sobrecompra","#fbbf24");
+      }
+
+      if(rsi<=30){
+        add("RSI sobreventa","#fbbf24");
+      }
+
+      if(price>resistance){
+        add("Posible ruptura alcista","#34d399");
+      }
+
+      if(price<support){
+        add("Posible ruptura bajista","#f87171");
+      }
+
+    }catch(error){
+      errors++;
+    }
+  }
+
+  if(version !== radarVersion) return;
+
+  panel.textContent = "";
+
+  signals.forEach(s => {
+
+    const card = document.createElement("p");
+
+    card.style.color = s.color;
+    card.style.padding = "10px";
+    card.style.borderBottom =
+      "1px solid #334155";
+
+    card.textContent =
+      s.asset+" | "+s.message+
+      " | Precio: "+s.price;
+
+    panel.appendChild(card);
+  });
+
+  if(!signals.length){
+    panel.textContent =
+      errors === radarAssets.length
+      ? "No se pudieron obtener datos."
+      : "No se detectan señales por ahora.";
+  }
+
+  document.getElementById(
+    "radarLastUpdate"
+  ).textContent =
+    "Última comprobación: "+
+    new Date().toLocaleTimeString("es-ES")+
+    " | Errores: "+errors;
+
+  radarTimer = setTimeout(
+    () => scanRadar(version),60000
+  );
+}
+
+function startRadar(){
+
+  clearTimeout(radarTimer);
+  radarVersion++;
+
+  document.getElementById(
+    "radarStatus"
+  ).textContent = "Radar activo";
+
+  document.getElementById(
+    "radarStatus"
+  ).style.color = "#34d399";
+
+  scanRadar(radarVersion);
+}
+
+function stopRadar(){
+
+  clearTimeout(radarTimer);
+  radarVersion++;
+
+  document.getElementById(
+    "radarStatus"
+  ).textContent = "Radar desactivado";
+
+  document.getElementById(
+    "radarStatus"
+  ).style.color = "#fbbf24";
+}
 </script>
 </body>
 </html>
