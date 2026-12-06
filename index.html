@@ -563,7 +563,7 @@ async function loginApp(){
  }catch(error){
 
   status.style.color = "#f87171";
-  status.textContent = "Error:";
+  status.textContent = "Error: " + error.message;
 
  }
 
@@ -1727,6 +1727,12 @@ function stopRadar(){
     "radarStatus"
   ).style.color = "#fbbf24";
 }
+</script>
+ <script>
+window.addEventListener("error", function(e){
+  alert("Error JavaScript: " + e.message +
+    " | Línea: " + e.lineno);
+}, true);
 </script>
 </body>
 </html>
