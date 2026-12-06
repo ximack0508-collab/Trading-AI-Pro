@@ -309,22 +309,58 @@ let working=false;
  
 let appPassword = "";
 
-function loginApp(){
+
+async function loginApp(){
 
  const password = el("appPassword").value;
+ const status = el("loginStatus");
 
  if(!password){
-  el("loginStatus").textContent =
-   "Introduce tu contraseña.";
+  status.textContent = "Introduce tu contraseña.";
   return;
  }
 
- appPassword = password;
+ status.style.color = "#fbbf24";
+ status.textContent = "Verificando contraseña...";
 
- el("appPassword").value = "";
- el("loginStatus").textContent = "";
- el("loginScreen").style.display = "none";
+ try{
+
+  const response = await fetch(API_URL,{
+   method:"POST",
+   headers:{
+    "Content-Type":"application/json",
+    "X-App-Password":password
+   },
+   body:JSON.stringify({action:"login"})
+  });
+
+  const data = await response.json();
+
+  if(response.status === 401){
+   status.style.color = "#f87171";
+   status.textContent = "Contraseña incorrecta.";
+   return;
+  }
+
+  if(!response.ok || data.authorized !== true){
+   throw new Error("No se pudo verificar el acceso");
+  }
+
+  appPassword = password;
+
+  el("appPassword").value = "";
+  status.textContent = "";
+  el("loginScreen").style.display = "none";
+
+ }catch(error){
+
+  status.style.color = "#f87171";
+  status.textContent = "Error al verificar el acceso.";
+
+ }
+
 }
+
 
 function logoutApp(){
 
