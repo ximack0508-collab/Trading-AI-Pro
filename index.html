@@ -982,7 +982,100 @@ setInterval(async()=>{
 },60000);
 
 changeChart();
+const HISTORY_KEY = "tradingAIHistory";
 
+function getHistory(){
+  try{
+    return JSON.parse(
+      localStorage.getItem(HISTORY_KEY) || "[]"
+    );
+  }catch{
+    return [];
+  }
+}
+
+function saveAnalysis(){
+
+  const answer = document
+    .getElementById("answer")
+    .textContent.trim();
+
+  if(!answer){
+    alert("Primero realiza un análisis con Gemini.");
+    return;
+  }
+
+  const history = getHistory();
+
+  history.unshift({
+    date: new Date().toLocaleString("es-ES"),
+    text: answer
+  });
+
+  try{
+    localStorage.setItem(
+      HISTORY_KEY,
+      JSON.stringify(history.slice(0,50))
+    );
+
+    showHistory();
+    alert("Análisis guardado correctamente.");
+
+  }catch{
+    alert("No se pudo guardar el análisis.");
+  }
+}
+
+function showHistory(){
+
+  const container = document
+    .getElementById("analysisHistory");
+
+  const history = getHistory();
+
+  container.textContent = "";
+
+  if(!history.length){
+    container.textContent =
+      "Todavía no hay análisis guardados.";
+    return;
+  }
+
+  history.forEach(item => {
+
+    const card = document.createElement("details");
+
+    card.style.cssText =
+      "background:#0d1321;padding:15px;" +
+      "margin:10px 0;border-radius:12px;";
+
+    const title = document.createElement("summary");
+
+    title.textContent = "📊 " + item.date;
+    title.style.cursor = "pointer";
+
+    const content = document.createElement("p");
+
+    content.textContent = item.text;
+    content.style.whiteSpace = "pre-wrap";
+
+    card.appendChild(title);
+    card.appendChild(content);
+
+    container.appendChild(card);
+  });
+}
+
+function clearHistory(){
+
+  if(confirm("¿Quieres borrar todo el historial?")){
+
+    localStorage.removeItem(HISTORY_KEY);
+    showHistory();
+  }
+}
+
+showHistory();
 </script>
 </body>
 </html>
