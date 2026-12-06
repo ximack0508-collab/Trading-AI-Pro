@@ -357,7 +357,7 @@ async function loginApp(){
   }
 
   if(!response.ok || data.authorized !== true){
-   throw new Error("No se pudo verificar el acceso");
+   throw new Error(data.error || "Error HTTP " + response.status);
   }
 
   appPassword = password;
