@@ -691,11 +691,16 @@ async function askGemini(prompt){
  el("status").textContent="Gemini está analizando...";
  el("answer").textContent="";
 
- const response=await fetch(API_URL,{
-  method:"POST",
-  headers:{"Content-Type":"application/json"},
-  body:JSON.stringify({prompt})
- });
+ 
+const response=await fetch(API_URL,{
+ method:"POST",
+ headers:{
+  "Content-Type":"application/json",
+  "X-App-Password":appPassword
+ },
+ body:JSON.stringify({prompt})
+});
+
 
  const raw=await response.text();
 
