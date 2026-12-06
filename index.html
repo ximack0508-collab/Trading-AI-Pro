@@ -399,6 +399,65 @@ style="background:#2563eb;color:white;margin-top:12px">
 style="background:#dc2626;color:white;margin-top:12px">
 🗑️ Borrar historial
 </button>
+ <hr style="margin:25px 0">
+
+<h2>📒 Diario de operaciones</h2>
+
+<label>Activo</label>
+<input id="journalAsset"
+type="text" placeholder="BTCUSDT">
+
+<label>Dirección</label>
+<select id="journalSide">
+<option value="LONG">LONG - Compra</option>
+<option value="SHORT">SHORT - Venta</option>
+</select>
+
+<label>Precio de entrada</label>
+<input id="journalEntry"
+type="number" step="any">
+
+<label>Precio de salida</label>
+<input id="journalExit"
+type="number" step="any">
+
+<label>Stop Loss</label>
+<input id="journalSL"
+type="number" step="any">
+
+<label>Take Profit</label>
+<input id="journalTP"
+type="number" step="any">
+
+<label>Capital invertido (USDT)</label>
+<input id="journalCapital"
+type="number" step="any">
+
+<label>Apalancamiento</label>
+<input id="journalLeverage"
+type="number" min="1" value="1">
+
+<label>Observaciones y estrategia</label>
+<textarea id="journalNotes"
+placeholder="Motivo de la operación...">
+</textarea>
+
+<button onclick="saveTrade()">
+💾 Guardar operación
+</button>
+
+<h3>📊 Estadísticas personales</h3>
+
+<div id="journalStats"></div>
+
+<h3>📋 Operaciones registradas</h3>
+
+<div id="journalList"></div>
+
+<button onclick="clearTrades()"
+style="background:#dc2626;color:white">
+🗑️ Borrar operaciones
+</button>
 </div>
 
 <div class="card">
