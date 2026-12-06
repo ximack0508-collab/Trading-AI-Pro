@@ -281,6 +281,99 @@ Requiere confirmación.
 </div>
 
 <div class="card">
+ <div class="card">
+<h2>💰 Calculadora de riesgo</h2>
+
+<label>Capital disponible (USDT)</label>
+<input id="riskCapital" type="number"
+value="1000" min="0" step="any"
+style="width:100%;margin:10px 0;padding:12px;box-sizing:border-box">
+
+<label>Riesgo por operación (%)</label>
+<input id="riskPercent" type="number"
+value="1" min="0.01" max="100" step="0.1"
+style="width:100%;margin:10px 0;padding:12px;box-sizing:border-box">
+
+<label>Precio de entrada</label>
+<input id="riskEntry" type="number"
+placeholder="Precio de entrada"
+min="0" step="any"
+style="width:100%;margin:10px 0;padding:12px;box-sizing:border-box">
+
+<label>Stop Loss</label>
+<input id="riskStop" type="number"
+placeholder="Precio del Stop Loss"
+min="0" step="any"
+style="width:100%;margin:10px 0;padding:12px;box-sizing:border-box">
+
+<button type="button" onclick="calculateRiskPro()">
+💰 Calcular riesgo
+</button>
+
+<div id="riskResult"
+style="margin-top:20px;line-height:1.8">
+Introduce los datos de tu operación.
+</div>
+
+<p class="note">
+Cálculo teórico. No incluye comisiones,
+deslizamiento ni costes de financiación.
+</p>
+</div>
+
+<script>
+function calculateRiskPro(){
+
+const capital = Number(
+document.getElementById("riskCapital").value);
+
+const risk = Number(
+document.getElementById("riskPercent").value);
+
+const entry = Number(
+document.getElementById("riskEntry").value);
+
+const stop = Number(
+document.getElementById("riskStop").value);
+
+const result =
+document.getElementById("riskResult");
+
+if(![capital,risk,entry,stop].every(Number.isFinite)
+|| capital<=0 || risk<=0 || risk>100
+|| entry<=0 || stop<=0 || entry===stop){
+
+result.textContent =
+"Introduce valores válidos.";
+return;
+}
+
+const moneyRisk = capital*risk/100;
+const distance = Math.abs(entry-stop);
+const quantity = moneyRisk/distance;
+const position = quantity*entry;
+
+const direction = stop<entry
+? "Alcista" : "Bajista";
+
+const format = n => n.toLocaleString(
+"es-ES",{maximumFractionDigits:2});
+
+result.innerHTML =
+"Dirección: "+direction+"<br>"+
+"Riesgo teórico: "+format(moneyRisk)+" USDT<br>"+
+"Distancia al Stop: "+format(distance/entry*100)+" %<br>"+
+"Cantidad: "+quantity.toFixed(8)+"<br>"+
+"Valor de posición: "+format(position)+" USDT";
+
+if(position>capital){
+result.innerHTML +=
+"<br><span style='color:#fbbf24'>"+
+"⚠️ La posición supera tu capital disponible."+
+"</span>";
+}
+}
+</script>
 <h2>🤖 Analista Gemini</h2>
 
 <textarea id="question"
