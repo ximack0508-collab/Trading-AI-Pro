@@ -252,6 +252,78 @@ Pulsa analizar mercado.
 </div>
 
 <div class="card">
+
+<h2>⚡ Evaluación avanzada de tendencias</h2>
+
+<p class="note">
+Evaluación de la fuerza y coherencia
+de los indicadores técnicos.
+</p>
+
+<button id="advancedButton"
+onclick="evaluateAdvancedTrend()">
+⚡ Evaluar fuerza del mercado
+</button>
+
+<p id="advancedStatus">
+Esperando evaluación.
+</p>
+
+<div class="grid">
+
+<div class="metric">
+<span>Tendencia predominante</span>
+<strong id="advancedTrend">--</strong>
+</div>
+
+<div class="metric">
+<span>Fuerza técnica</span>
+<strong id="advancedStrength">--</strong>
+</div>
+
+<div class="metric">
+<span>Impulso MACD</span>
+<strong id="advancedMACD">--</strong>
+</div>
+
+<div class="metric">
+<span>Estado RSI</span>
+<strong id="advancedRSI">--</strong>
+</div>
+
+<div class="metric">
+<span>Volatilidad</span>
+<strong id="advancedATR">--</strong>
+</div>
+
+<div class="metric">
+<span>Coincidencia temporal</span>
+<strong id="advancedAlignment">--</strong>
+</div>
+
+<div class="metric">
+<span>Presión técnica</span>
+<strong id="advancedPressure">--</strong>
+</div>
+
+<div class="metric">
+<span>Coherencia de indicadores</span>
+<strong id="advancedQuality">--</strong>
+</div>
+
+</div>
+
+<div id="advancedConclusion"
+style="background:#0b1220;
+padding:15px;
+margin-top:15px;
+border-radius:12px">
+Evaluación pendiente.
+</div>
+
+</div>
+
+<div class="card">
 <h2 class="green">🟢 Escenario alcista</h2>
 <p class="note">
 Hipótesis de ruptura de resistencia.
@@ -614,6 +686,7 @@ function logoutApp(){
  el("refresh").checked = false;
 
  appPassword = "";
+ resetAdvancedTrend();
  multiData = [];
 
  el("multiResults").textContent =
@@ -655,6 +728,7 @@ function setMetric(id,value,color){
 function changeChart(){
 
  marketData=null;
+  resetAdvancedTrend();
   multiData = [];
 
  el("multiResults").textContent =
@@ -1967,7 +2041,483 @@ async function analyzeMultiAI(){
     el("multiAI").disabled = false;
   }
 }
+
+function calculateAdvancedScore(d){
+
+  let bullish = 0;
+  let bearish = 0;
+
+  // Precio respecto a EMA 20
+
+  if(d.price > d.ema20){
+    bullish += 25;
+  }else if(d.price < d.ema20){
+    bearish += 25;
+  }
+
+  // Posición de las medias móviles
+
+  if(d.ema20 > d.ema50){
+    bullish += 25;
+  }else if(d.ema20 < d.ema50){
+    bearish += 25;
+  }
+
+  // Impulso MACD
+
+  if(d.histogram > 0){
+    bullish += 25;
+  }else if(d.histogram < 0){
+    bearish += 25;
+  }
+
+  // Dirección del RSI
+
+  if(d.rsi > 55){
+    bullish += 25;
+  }else if(d.rsi < 45){
+    bearish += 25;
+  }
+
+  const strength = Math.abs(
+    bullish - bearish
+  );
+
+  let trend = "Neutral";
+  let color = "yellow";
+
+  if(bullish > bearish){
+    trend = "Alcista";
+    color = "green";
+  }
+
+  if(bearish > bullish){
+    trend = "Bajista";
+    color = "red";
+  }
+
+  let quality = "Débil";
+
+  if(strength >= 50){
+    quality = "Moderada";
+  }
+
+  if(strength >= 75){
+    quality = "Elevada";
+  }
+
+  return {
+    bullish,
+    bearish,
+    strength,
+    trend,
+    color,
+    quality
+  };
+}
+
+function calculateAdvancedMomentum(d){
+
+  let macdState = "Neutral";
+  let macdColor = "yellow";
+
+  if(d.histogram > 0){
+    macdState = "Positivo";
+    macdColor = "green";
+  }
+
+  if(d.histogram < 0){
+    macdState = "Negativo";
+    macdColor = "red";
+  }
+
+  let rsiState = "Neutral";
+  let rsiColor = "yellow";
+
+  if(d.rsi >= 70){
+    rsiState = "Sobrecompra";
+  }else if(d.rsi <= 30){
+    rsiState = "Sobreventa";
+  }else if(d.rsi > 55){
+    rsiState = "Presión alcista";
+    rsiColor = "green";
+  }else if(d.rsi < 45){
+    rsiState = "Presión bajista";
+    rsiColor = "red";
+  }
+
+  const atrPercent = d.price > 0
+    ? d.atr / d.price * 100
+    : 0;
+
+  let volatility = "Baja";
+  let volatilityColor = "neutral";
+
+  if(atrPercent >= 0.5){
+    volatility = "Moderada";
+    volatilityColor = "yellow";
+  }
+
+  if(atrPercent >= 1.5){
+    volatility = "Alta";
+    volatilityColor = "yellow";
+  }
+
+  if(atrPercent >= 3){
+    volatility = "Muy alta";
+    volatilityColor = "red";
+  }
+
+  return {
+    macdState,
+    macdColor,
+    rsiState,
+    rsiColor,
+    atrPercent,
+    volatility,
+    volatilityColor
+  };
+}
+
+function calculateAdvancedAlignment(){
+
+  const market = el("market").value;
+  const symbol = market.split(":")[1];
+
+  
+  if(multiData.length !== 5 ||
+  multiData.some(d =>
+    d.symbol !== symbol ||
+    !advancedDataIsFresh(d)
+  )){
+
+
+    return {
+      available: false,
+      bullish: 0,
+      bearish: 0,
+      neutral: 0,
+      alignment: 0,
+      direction: "Sin datos",
+      quality: "Pendiente",
+      color: "yellow"
+    };
+  }
+
+  let bullish = 0;
+  let bearish = 0;
+  let neutral = 0;
+
+  multiData.forEach(d => {
+
+    const score = calculateAdvancedScore(d);
+
+    if(score.trend === "Alcista"){
+      bullish++;
+    }else if(score.trend === "Bajista"){
+      bearish++;
+    }else{
+      neutral++;
+    }
+
+  });
+
+  const alignment = Math.max(
+    bullish, bearish
+  );
+
+  let direction = "Mixta";
+  let quality = "Baja";
+  let color = "yellow";
+
+  if(bullish >= 3){
+    direction = "Alcista";
+    color = "green";
+  }else if(bearish >= 3){
+    direction = "Bajista";
+    color = "red";
+  }
+
+  if(alignment === 3){
+    quality = "Moderada";
+  }
+
+  if(alignment === 4){
+    quality = "Alta";
+  }
+
+  if(alignment === 5){
+    quality = "Completa";
+  }
+
+  return {
+    available: true,
+    bullish,
+    bearish,
+    neutral,
+    alignment,
+    direction,
+    quality,
+    color
+  };
+}
+
+function evaluateAdvancedTrend(){
+
+  if(working || !appPassword) return;
+
+  const status = el("advancedStatus");
+
+  if(!marketData){
+
+    status.textContent =
+    "Primero actualiza los indicadores técnicos.";
+
+    return;
+  }
+
+  const d = marketData;
  
+  if(!advancedDataIsFresh(d)){
+
+    resetAdvancedTrend();
+
+    status.textContent =
+    "Datos antiguos o fecha no válida. " +
+    "Actualiza los indicadores técnicos.";
+
+    return;
+  }
+
+  const required = [
+    d.price,
+    d.ema20,
+    d.ema50,
+    d.rsi,
+    d.histogram,
+    d.atr
+  ];
+
+  if(!required.every(Number.isFinite) ||
+     d.price <= 0 || d.atr < 0){
+
+    status.textContent =
+    "Datos técnicos insuficientes.";
+
+    return;
+  }
+
+  const score = calculateAdvancedScore(d);
+
+  const momentum =
+    calculateAdvancedMomentum(d);
+
+  const alignment =
+    calculateAdvancedAlignment();
+
+  function show(id,value,color){
+
+    el(id).textContent = value;
+    el(id).className = color;
+
+  }
+
+  show(
+    "advancedTrend",
+    score.trend,
+    score.color
+  );
+
+  show(
+    "advancedStrength",
+    score.strength + "/100",
+    score.color
+  );
+
+  show(
+    "advancedMACD",
+    momentum.macdState,
+    momentum.macdColor
+  );
+
+  show(
+    "advancedRSI",
+    momentum.rsiState,
+    momentum.rsiColor
+  );
+
+  show(
+    "advancedATR",
+    momentum.volatility + " (" +
+    momentum.atrPercent.toFixed(2) + "%)",
+    momentum.volatilityColor
+  );
+
+  show(
+    "advancedAlignment",
+    alignment.available
+      ? alignment.alignment + "/5 · " +
+        alignment.direction
+      : "Sin analizar",
+    alignment.color
+  );
+
+  show(
+    "advancedPressure",
+    "Alcista " + score.bullish +
+    " / Bajista " + score.bearish,
+    score.color
+  );
+
+  show(
+    "advancedQuality",
+    score.quality,
+    score.color
+  );
+
+  let conclusion =
+    "Tendencia técnica " +
+    score.trend.toLowerCase() +
+    " con coherencia " +
+    score.quality.toLowerCase() + ". ";
+
+  if(score.strength < 50){
+
+    conclusion +=
+    "Los indicadores muestran poca " +
+    "coincidencia direccional. ";
+
+  }else if(score.strength >= 75){
+
+    conclusion +=
+    "Existe una elevada coincidencia " +
+    "entre los indicadores. ";
+
+  }
+
+  if(!alignment.available){
+
+    conclusion +=
+    "Falta realizar el análisis " +
+    "multitemporal. ";
+
+  }else if(
+    alignment.alignment >= 4 &&
+    alignment.direction === score.trend
+  ){
+
+    conclusion +=
+    "Las temporalidades respaldan " +
+    "la dirección técnica actual. ";
+
+  }else{
+
+    conclusion +=
+    "No existe una confirmación " +
+    "multitemporal clara. ";
+
+  }
+
+  if(momentum.atrPercent >= 1.5){
+
+    conclusion +=
+    "Precaución: volatilidad elevada. ";
+
+  }
+
+  if(d.rsi >= 70 || d.rsi <= 30){
+
+    conclusion +=
+    "El RSI se encuentra en una " +
+    "zona extrema. ";
+
+  }
+
+  conclusion +=
+    "Evaluación orientativa, no " +
+    "garantiza movimientos futuros.";
+
+  el("advancedConclusion").textContent =
+    conclusion;
+
+  status.textContent =
+    "Evaluación completada · " +
+    new Date().toLocaleTimeString("es-ES");
+
+}
+
+function resetAdvancedTrend(){
+
+  const ids = [
+    "advancedTrend",
+    "advancedStrength",
+    "advancedMACD",
+    "advancedRSI",
+    "advancedATR",
+    "advancedAlignment",
+    "advancedPressure",
+    "advancedQuality"
+  ];
+
+  ids.forEach(id => {
+
+    el(id).textContent = "--";
+    el(id).className = "";
+
+  });
+
+  el("advancedStatus").textContent =
+    "Esperando evaluación.";
+
+  el("advancedConclusion").textContent =
+    "Evaluación pendiente.";
+
+}
+ 
+function advancedDataIsFresh(d){
+
+  const interval = String(d.interval);
+
+  const periods = {
+    "1m": 60000,
+    "3m": 180000,
+    "5m": 300000,
+    "15m": 900000,
+    "30m": 1800000,
+    "1h": 3600000,
+    "2h": 7200000,
+    "4h": 14400000,
+    "6h": 21600000,
+    "8h": 28800000,
+    "12h": 43200000,
+    "1d": 86400000,
+    "3d": 259200000,
+    "1w": 604800000,
+    "D": 86400000,
+    "W": 604800000
+  };
+
+  const duration = periods[interval] ||
+    (/^\d+$/.test(interval)
+    ? Number(interval) * 60000 : 0);
+
+  const timestamp =
+    typeof d.timestamp === "number"
+    ? d.timestamp
+    : Date.parse(d.timestamp);
+
+  if(!duration ||
+     !Number.isFinite(timestamp)){
+    return false;
+  }
+
+  const age = Date.now() - timestamp;
+
+  return age >= 0 &&
+    age <= duration * 2;
+
+}
+
 </script>
 </body>
 </html>
