@@ -381,6 +381,89 @@ Interpretación pendiente.
 </div>
 
 <div class="card">
+
+  <h2>📐 Figuras chartistas</h2>
+
+  <p class="note">
+    Detección automática de estructuras
+    de precio y posibles rupturas.
+  </p>
+
+  <button id="figuresButton"
+    onclick="analyzeChartPatterns()">
+    📐 Detectar figuras
+  </button>
+
+  <p id="figuresStatus">
+    Esperando análisis.
+  </p>
+
+  <div id="figuresChart"
+    style="background:#0b1220;
+    padding:12px;
+    margin-bottom:15px;
+    border-radius:12px;
+    min-height:180px;
+    overflow:hidden;">
+
+    Gráfico pendiente de análisis.
+
+  </div>
+
+  <div class="grid">
+
+    <div class="metric">
+      <span>Figura detectada</span>
+      <strong id="figureName">--</strong>
+    </div>
+
+    <div class="metric">
+      <span>Dirección potencial</span>
+      <strong id="figureDirection">--</strong>
+    </div>
+
+    <div class="metric">
+      <span>Estado de la figura</span>
+      <strong id="figureState">--</strong>
+    </div>
+
+    <div class="metric">
+      <span>Calidad geométrica</span>
+      <strong id="figureQuality">--</strong>
+    </div>
+
+    <div class="metric">
+      <span>Nivel de ruptura</span>
+      <strong id="figureBreakout">--</strong>
+    </div>
+
+    <div class="metric">
+      <span>Objetivo teórico</span>
+      <strong id="figureTarget">--</strong>
+    </div>
+
+  </div>
+
+  <div id="figuresResults"
+    style="margin-top:15px">
+
+    Todavía no hay figuras analizadas.
+
+  </div>
+
+  <div id="figuresConclusion"
+    style="background:#0b1220;
+    padding:15px;
+    margin-top:15px;
+    border-radius:12px">
+
+    Interpretación pendiente.
+
+  </div>
+
+</div>
+
+<div class="card">
 <h2 class="green">🟢 Escenario alcista</h2>
 <p class="note">
 Hipótesis de ruptura de resistencia.
@@ -3389,6 +3472,2342 @@ const symbol = market.split(":")[1];
   }finally{
 
     if(button.patternRequest === request){
+
+      button.disabled = false;
+
+    }
+
+  }
+
+}
+
+function detectChartPivots(candles,strength=3){
+
+  const highs = [];
+  const lows = [];
+
+  if(!Number.isInteger(strength) ||
+     strength < 1){
+
+    return {highs,lows};
+  }
+
+  if(!Array.isArray(candles) ||
+     candles.length < strength*2+1){
+
+    return {highs,lows};
+  }
+
+  for(let i=strength;
+      i<candles.length-strength;
+      i++){
+
+    const current =
+      calculateCandleShape(candles[i]);
+
+    if(!current ||
+       current.timestamp >= Date.now()){
+
+      continue;
+    }
+
+    let isHigh = true;
+    let isLow = true;
+
+    for(let j=i-strength;
+        j<=i+strength;
+        j++){
+
+      if(j===i) continue;
+
+      const neighbor =
+        calculateCandleShape(candles[j]);
+
+      if(!neighbor ||
+         neighbor.timestamp >= Date.now()){
+
+        isHigh = false;
+        isLow = false;
+
+        break;
+      }
+
+      if(neighbor.high >= current.high){
+        isHigh = false;
+      }
+
+      if(neighbor.low <= current.low){
+        isLow = false;
+      }
+
+    }
+
+    if(isHigh){
+
+      highs.push({
+        index: i,
+        price: current.high,
+        timestamp: current.timestamp,
+        type: "high"
+      });
+
+    }
+
+    if(isLow){
+
+      lows.push({
+        index: i,
+        price: current.low,
+        timestamp: current.timestamp,
+        type: "low"
+      });
+
+    }
+
+  }
+
+  return {highs,lows};
+
+}
+
+function detectDoubleChartPatterns(candles,pivots){
+
+  const patterns = [];
+
+  if(!Array.isArray(candles) ||
+     !candles.length ||
+     !pivots ||
+     !Array.isArray(pivots.highs) ||
+     !Array.isArray(pivots.lows)){
+
+    return patterns;
+  }
+
+  const tolerance = 0.015;
+  const minDistance = 8;
+  const maxDistance = 80;
+  const minDepth = 0.01;
+  const maxAge = 30;
+
+  const lastIndex = candles.length - 1;
+
+  // Detectar dobles techos
+
+  for(let i=1;i<pivots.highs.length;i++){
+
+    const a = pivots.highs[i-1];
+    const b = pivots.highs[i];
+
+    const distance = b.index-a.index;
+
+    if(distance < minDistance ||
+       distance > maxDistance ||
+       lastIndex-b.index > maxAge){
+
+      continue;
+    }
+
+    const average = (a.price+b.price)/2;
+
+    const difference =
+      Math.abs(a.price-b.price)/average;
+
+    if(difference > tolerance){
+      continue;
+    }
+
+    const middle = pivots.lows.filter(p =>
+      p.index > a.index &&
+      p.index < b.index
+    );
+
+    if(!middle.length){
+      continue;
+    }
+
+    const neck = middle.reduce((x,y) =>
+      x.price < y.price ? x : y
+    );
+
+    const depth =
+      (Math.min(a.price,b.price) -
+      neck.price)/average;
+
+    if(depth < minDepth){
+      continue;
+    }
+
+    patterns.push({
+
+      name: "Doble techo",
+      direction: "Bajista",
+      color: "red",
+
+      points: [a,neck,b],
+
+      breakout: neck.price,
+
+      height: average-neck.price,
+
+      difference,
+
+      quality:
+        difference <= 0.005 ?
+        "Alta" : "Moderada",
+
+      endIndex: b.index,
+
+      description:
+        "Dos máximos similares separados " +
+        "por un mínimo intermedio."
+
+    });
+
+  }
+
+  // Detectar dobles suelos
+
+  for(let i=1;i<pivots.lows.length;i++){
+
+    const a = pivots.lows[i-1];
+    const b = pivots.lows[i];
+
+    const distance = b.index-a.index;
+
+    if(distance < minDistance ||
+       distance > maxDistance ||
+       lastIndex-b.index > maxAge){
+
+      continue;
+    }
+
+    const average = (a.price+b.price)/2;
+
+    const difference =
+      Math.abs(a.price-b.price)/average;
+
+    if(difference > tolerance){
+      continue;
+    }
+
+    const middle = pivots.highs.filter(p =>
+      p.index > a.index &&
+      p.index < b.index
+    );
+
+    if(!middle.length){
+      continue;
+    }
+
+    const neck = middle.reduce((x,y) =>
+      x.price > y.price ? x : y
+    );
+
+    const depth =
+      (neck.price -
+      Math.max(a.price,b.price))/average;
+
+    if(depth < minDepth){
+      continue;
+    }
+
+    patterns.push({
+
+      name: "Doble suelo",
+      direction: "Alcista",
+      color: "green",
+
+      points: [a,neck,b],
+
+      breakout: neck.price,
+
+      height: neck.price-average,
+
+      difference,
+
+      quality:
+        difference <= 0.005 ?
+        "Alta" : "Moderada",
+
+      endIndex: b.index,
+
+      description:
+        "Dos mínimos similares separados " +
+        "por un máximo intermedio."
+
+    });
+
+  }
+
+  return patterns;
+
+}
+
+function detectHeadShouldersPatterns(candles,pivots){
+
+  const patterns = [];
+
+  if(!Array.isArray(candles) ||
+     !candles.length ||
+     !pivots ||
+     !Array.isArray(pivots.highs) ||
+     !Array.isArray(pivots.lows)){
+
+    return patterns;
+  }
+
+  const tolerance = 0.02;
+  const minHead = 0.01;
+  const minDepth = 0.01;
+  const maxNeckDifference = 0.03;
+  const minDistance = 5;
+  const maxDistance = 50;
+  const maxAge = 30;
+
+  const lastIndex = candles.length-1;
+
+  function scan(inverted){
+
+    const primary = inverted ?
+      pivots.lows : pivots.highs;
+
+    const secondary = inverted ?
+      pivots.highs : pivots.lows;
+
+    for(let i=2;i<primary.length;i++){
+
+      const a = primary[i-2];
+      const b = primary[i-1];
+      const c = primary[i];
+
+      const leftDistance =
+        b.index-a.index;
+
+      const rightDistance =
+        c.index-b.index;
+
+      if(leftDistance < minDistance ||
+         rightDistance < minDistance ||
+         leftDistance > maxDistance ||
+         rightDistance > maxDistance ||
+         lastIndex-c.index > maxAge){
+
+        continue;
+      }
+
+      const symmetry =
+        Math.min(leftDistance,rightDistance) /
+        Math.max(leftDistance,rightDistance);
+
+      if(symmetry < 0.40){
+        continue;
+      }
+
+      const average =
+        (a.price+c.price)/2;
+
+      const difference =
+        Math.abs(a.price-c.price)/average;
+
+      if(difference > tolerance){
+        continue;
+      }
+
+      const headDepth = inverted ?
+
+        (Math.min(a.price,c.price) -
+        b.price)/average :
+
+        (b.price -
+        Math.max(a.price,c.price))/average;
+
+      if(headDepth < minHead){
+        continue;
+      }
+
+      const left = secondary.filter(p =>
+        p.index > a.index &&
+        p.index < b.index
+      );
+
+      const right = secondary.filter(p =>
+        p.index > b.index &&
+        p.index < c.index
+      );
+
+      if(!left.length || !right.length){
+        continue;
+      }
+
+      function selectNeck(x,y){
+
+        if(inverted){
+          return x.price > y.price ? x : y;
+        }
+
+        return x.price < y.price ? x : y;
+
+      }
+
+      const n1 = left.reduce(selectNeck);
+      const n2 = right.reduce(selectNeck);
+
+      const neckAverage =
+        (n1.price+n2.price)/2;
+
+      const neckDifference =
+        Math.abs(n1.price-n2.price) /
+        neckAverage;
+
+      if(neckDifference > maxNeckDifference){
+        continue;
+      }
+
+      const depth = inverted ?
+
+        (Math.min(n1.price,n2.price) -
+        Math.max(a.price,c.price))/average :
+
+        (Math.min(a.price,c.price) -
+        Math.max(n1.price,n2.price))/average;
+
+      if(depth < minDepth){
+        continue;
+      }
+
+      const slope =
+        (n2.price-n1.price) /
+        (n2.index-n1.index);
+
+      const breakout =
+        n2.price +
+        slope*(lastIndex-n2.index);
+
+      const neckAtHead =
+        n1.price +
+        slope*(b.index-n1.index);
+
+      const height = inverted ?
+
+        neckAtHead-b.price :
+
+        b.price-neckAtHead;
+
+      if(height <= 0 || breakout <= 0){
+        continue;
+      }
+
+      patterns.push({
+
+        name: inverted ?
+          "HCH invertido" :
+          "Hombro cabeza hombro",
+
+        direction: inverted ?
+          "Alcista" : "Bajista",
+
+        color: inverted ?
+          "green" : "red",
+
+        points: [a,n1,b,n2,c],
+
+        neckline: [n1,n2],
+
+        slope,
+
+        breakout,
+
+        height,
+
+        difference,
+
+        symmetry,
+
+        quality:
+          difference <= 0.0075 &&
+          symmetry >= 0.65 ?
+          "Alta" : "Moderada",
+
+        endIndex: c.index,
+
+        description: inverted ?
+
+          "Tres mínimos con una cabeza " +
+          "más profunda que los hombros." :
+
+          "Tres máximos con una cabeza " +
+          "más elevada que los hombros."
+
+      });
+
+    }
+
+  }
+
+  scan(false);
+  scan(true);
+
+  return patterns;
+
+}
+
+function fitChartTrendline(points){
+
+  if(!Array.isArray(points) ||
+     points.length < 2){
+
+    return null;
+  }
+
+  const n = points.length;
+
+  let sx = 0;
+  let sy = 0;
+  let sxy = 0;
+  let sxx = 0;
+
+  for(const p of points){
+
+    sx += p.index;
+    sy += p.price;
+    sxy += p.index*p.price;
+    sxx += p.index*p.index;
+
+  }
+
+  const denominator =
+    n*sxx-sx*sx;
+
+  if(denominator === 0){
+    return null;
+  }
+
+  const slope =
+    (n*sxy-sx*sy)/denominator;
+
+  const intercept =
+    (sy-slope*sx)/n;
+
+  const average = sy/n;
+
+  const error = Math.sqrt(
+
+    points.reduce((sum,p) => {
+
+      const predicted =
+        slope*p.index+intercept;
+
+      return sum+
+        Math.pow(p.price-predicted,2);
+
+    },0)/n
+
+  )/average;
+
+  return {
+    slope,
+    intercept,
+    error,
+    points
+  };
+
+}
+
+function detectTrianglePatterns(candles,pivots){
+
+  const patterns = [];
+
+  if(!Array.isArray(candles) ||
+     candles.length < 40 ||
+     !pivots ||
+     !Array.isArray(pivots.highs) ||
+     !Array.isArray(pivots.lows)){
+
+    return patterns;
+  }
+
+  const lastIndex = candles.length-1;
+
+  const start = Math.max(
+    0,lastIndex-80
+  );
+
+  const highs = pivots.highs
+    .filter(p => p.index >= start)
+    .slice(-5);
+
+  const lows = pivots.lows
+    .filter(p => p.index >= start)
+    .slice(-5);
+
+  if(highs.length < 3 ||
+     lows.length < 3){
+
+    return patterns;
+  }
+
+  const upper =
+    fitChartTrendline(highs);
+
+  const lower =
+    fitChartTrendline(lows);
+
+  if(!upper || !lower){
+    return patterns;
+  }
+
+  if(upper.error > 0.005 ||
+     lower.error > 0.005){
+
+    return patterns;
+  }
+
+  const firstIndex = Math.max(
+    highs[0].index,
+    lows[0].index
+  );
+
+  const endIndex = Math.max(
+    highs[highs.length-1].index,
+    lows[lows.length-1].index
+  );
+
+  const span = endIndex-firstIndex;
+
+  if(span < 15 ||
+     lastIndex-endIndex > 15){
+
+    return patterns;
+  }
+
+  const upperStart =
+    upper.slope*firstIndex+
+    upper.intercept;
+
+  const lowerStart =
+    lower.slope*firstIndex+
+    lower.intercept;
+
+  const upperNow =
+    upper.slope*lastIndex+
+    upper.intercept;
+
+  const lowerNow =
+    lower.slope*lastIndex+
+    lower.intercept;
+
+  const initialWidth =
+    upperStart-lowerStart;
+
+  const currentWidth =
+    upperNow-lowerNow;
+
+  const price = Number(
+    candles[lastIndex][4]
+  );
+
+  if(!Number.isFinite(price) ||
+     price <= 0 ||
+     initialWidth <= 0 ||
+     currentWidth <= 0){
+
+    return patterns;
+  }
+
+  if(initialWidth/price < 0.01){
+    return patterns;
+  }
+
+  const contraction =
+    1-currentWidth/initialWidth;
+
+  if(contraction < 0.25){
+    return patterns;
+  }
+
+  const upperChange =
+    upper.slope*span/price;
+
+  const lowerChange =
+    lower.slope*span/price;
+
+  const flat = 0.003;
+  const movement = 0.005;
+
+  let name = "";
+  let direction = "";
+  let color = "";
+
+  // Triangulo ascendente
+
+  if(Math.abs(upperChange) <= flat &&
+     lowerChange >= movement){
+
+    name = "Triángulo ascendente";
+    direction = "Alcista";
+    color = "green";
+
+  }
+
+  // Triangulo descendente
+
+  else if(
+    Math.abs(lowerChange) <= flat &&
+    upperChange <= -movement){
+
+    name = "Triángulo descendente";
+    direction = "Bajista";
+    color = "red";
+
+  }
+
+  // Triangulo simetrico
+
+  else if(
+    upperChange <= -movement &&
+    lowerChange >= movement){
+
+    name = "Triángulo simétrico";
+    direction = "Neutral";
+    color = "yellow";
+
+  }
+
+  if(!name){
+    return patterns;
+  }
+
+  const points = [
+    ...highs,
+    ...lows
+  ].sort((a,b) => a.index-b.index);
+
+  patterns.push({
+
+    name,
+    direction,
+    color,
+    points,
+
+    upperLine: upper,
+    lowerLine: lower,
+
+    upperBreakout: upperNow,
+    lowerBreakout: lowerNow,
+
+    breakout:
+      direction === "Alcista" ?
+      upperNow :
+      direction === "Bajista" ?
+      lowerNow : null,
+
+    height: initialWidth,
+
+    contraction,
+
+    quality:
+      upper.error <= 0.0025 &&
+      lower.error <= 0.0025 &&
+      contraction >= 0.40 ?
+      "Alta" : "Moderada",
+
+    endIndex,
+
+    description:
+      "Estructura de precio con " +
+      "líneas de tendencia convergentes " +
+      "y reducción progresiva del rango."
+
+  });
+
+  return patterns;
+
+}
+
+function detectChannelPatterns(candles,pivots){
+
+  const patterns = [];
+
+  if(!Array.isArray(candles) ||
+     candles.length < 40 ||
+     !pivots ||
+     !Array.isArray(pivots.highs) ||
+     !Array.isArray(pivots.lows)){
+
+    return patterns;
+  }
+
+  const lastIndex = candles.length-1;
+
+  const start = Math.max(
+    0,lastIndex-80
+  );
+
+  const highs = pivots.highs
+    .filter(p => p.index >= start)
+    .slice(-5);
+
+  const lows = pivots.lows
+    .filter(p => p.index >= start)
+    .slice(-5);
+
+  if(highs.length < 3 ||
+     lows.length < 3){
+
+    return patterns;
+  }
+
+  const upper =
+    fitChartTrendline(highs);
+
+  const lower =
+    fitChartTrendline(lows);
+
+  if(!upper || !lower){
+    return patterns;
+  }
+
+  if(upper.error > 0.005 ||
+     lower.error > 0.005){
+
+    return patterns;
+  }
+
+  const firstIndex = Math.max(
+    highs[0].index,
+    lows[0].index
+  );
+
+  const endIndex = Math.max(
+    highs[highs.length-1].index,
+    lows[lows.length-1].index
+  );
+
+  const span = endIndex-firstIndex;
+
+  if(span < 15 ||
+     lastIndex-endIndex > 15){
+
+    return patterns;
+  }
+
+  const price = Number(
+    candles[lastIndex][4]
+  );
+
+  if(!Number.isFinite(price) ||
+     price <= 0){
+
+    return patterns;
+  }
+
+  const upperChange =
+    upper.slope*span/price;
+
+  const lowerChange =
+    lower.slope*span/price;
+
+  const movement = 0.005;
+
+  let name = "";
+  let direction = "";
+  let color = "";
+
+  // Canal alcista
+
+  if(upperChange >= movement &&
+     lowerChange >= movement){
+
+    name = "Canal alcista";
+    direction = "Alcista";
+    color = "green";
+
+  }
+
+  // Canal bajista
+
+  else if(
+    upperChange <= -movement &&
+    lowerChange <= -movement){
+
+    name = "Canal bajista";
+    direction = "Bajista";
+    color = "red";
+
+  }
+
+  if(!name){
+    return patterns;
+  }
+
+  const parallelError =
+
+    Math.abs(
+      upper.slope-lower.slope
+    ) /
+
+    Math.max(
+      Math.abs(upper.slope),
+      Math.abs(lower.slope)
+    );
+
+  if(parallelError > 0.30){
+    return patterns;
+  }
+
+  const upperStart =
+    upper.slope*firstIndex+
+    upper.intercept;
+
+  const lowerStart =
+    lower.slope*firstIndex+
+    lower.intercept;
+
+  const upperNow =
+    upper.slope*lastIndex+
+    upper.intercept;
+
+  const lowerNow =
+    lower.slope*lastIndex+
+    lower.intercept;
+
+  const initialWidth =
+    upperStart-lowerStart;
+
+  const currentWidth =
+    upperNow-lowerNow;
+
+  if(initialWidth <= 0 ||
+     currentWidth <= 0 ||
+     initialWidth/price < 0.005){
+
+    return patterns;
+  }
+
+  const widthVariation =
+    Math.abs(
+      currentWidth-initialWidth
+    )/initialWidth;
+
+  if(widthVariation > 0.30){
+    return patterns;
+  }
+
+  // Comprobar respeto del canal
+
+  let inside = 0;
+  let total = 0;
+
+  const tolerance = 0.0025;
+
+  for(let i=firstIndex;
+      i<=endIndex;
+      i++){
+
+    const close = Number(
+      candles[i][4]
+    );
+
+    if(!Number.isFinite(close)){
+      return patterns;
+    }
+
+    const top =
+      upper.slope*i+
+      upper.intercept;
+
+    const bottom =
+      lower.slope*i+
+      lower.intercept;
+
+    if(close <= top*(1+tolerance) &&
+       close >= bottom*(1-tolerance)){
+
+      inside++;
+
+    }
+
+    total++;
+
+  }
+
+  const respect = inside/total;
+
+  if(respect < 0.80){
+    return patterns;
+  }
+
+  const points = [
+    ...highs,
+    ...lows
+  ].sort((a,b) => a.index-b.index);
+
+  patterns.push({
+
+    name,
+    direction,
+    color,
+    points,
+
+    upperLine: upper,
+    lowerLine: lower,
+
+    upperBreakout: upperNow,
+    lowerBreakout: lowerNow,
+
+    breakout: null,
+
+    height: currentWidth,
+
+    parallelError,
+    widthVariation,
+    respect,
+
+    quality:
+      parallelError <= 0.15 &&
+      widthVariation <= 0.15 &&
+      respect >= 0.90 &&
+      upper.error <= 0.0025 &&
+      lower.error <= 0.0025 ?
+      "Alta" : "Moderada",
+
+    endIndex,
+
+    description:
+      "Movimiento del precio entre " +
+      "dos líneas de tendencia " +
+      "aproximadamente paralelas."
+
+  });
+
+  return patterns;
+
+}
+
+function getFigureLevels(pattern,index){
+
+  let upper = null;
+  let lower = null;
+  let neckline = null;
+
+  if(pattern.upperLine &&
+     pattern.lowerLine){
+
+    upper =
+      pattern.upperLine.slope*index+
+      pattern.upperLine.intercept;
+
+    lower =
+      pattern.lowerLine.slope*index+
+      pattern.lowerLine.intercept;
+
+  }
+
+  else if(pattern.neckline &&
+          pattern.neckline.length === 2){
+
+    const n = pattern.neckline[0];
+
+    neckline =
+      n.price+
+      pattern.slope*(index-n.index);
+
+  }
+
+  else if(Number.isFinite(pattern.breakout)){
+
+    neckline = pattern.breakout;
+
+  }
+
+  return {
+    upper,
+    lower,
+    neckline
+  };
+
+}
+
+function evaluateFigureBreakout(pattern,candles){
+
+  const margin = 0.0015;
+  const lastIndex = candles.length-1;
+
+  let state = "Ruptura pendiente";
+  let stateColor = "yellow";
+
+  let breakoutDirection = null;
+  let breakoutIndex = null;
+  let breakoutLevel = null;
+
+  let previousSide = null;
+  let consecutive = 0;
+  let attemptedSide = null;
+
+  const prices = pattern.points.map(
+    p => p.price
+  );
+
+  const highest = Math.max(...prices);
+  const lowest = Math.min(...prices);
+
+  const twoLines =
+    pattern.upperLine &&
+    pattern.lowerLine;
+
+  // El pivote necesita tres velas
+  // posteriores para confirmarse.
+
+  const start = pattern.endIndex+4;
+
+  for(let i=start;i<=lastIndex;i++){
+
+    const close = Number(candles[i][4]);
+
+    if(!Number.isFinite(close)){
+      continue;
+    }
+
+    const levels =
+      getFigureLevels(pattern,i);
+
+    let side = null;
+    let level = null;
+
+    // Triangulos y canales
+
+    if(twoLines){
+
+      if(levels.upper <= levels.lower){
+
+        state = "Figura expirada";
+        stateColor = "neutral";
+        break;
+
+      }
+
+      if(close > levels.upper*(1+margin)){
+
+        side = "Alcista";
+        level = levels.upper;
+
+      }
+
+      else if(
+        close < levels.lower*(1-margin)){
+
+        side = "Bajista";
+        level = levels.lower;
+
+      }
+
+    }
+
+    // Dobles techos y HCH
+
+    else if(pattern.direction === "Bajista"){
+
+      if(close > highest*(1+margin)){
+
+        state = "Figura invalidada";
+        stateColor = "red";
+        break;
+
+      }
+
+      if(levels.neckline > 0 &&
+         close < levels.neckline*(1-margin)){
+
+        side = "Bajista";
+        level = levels.neckline;
+
+      }
+
+    }
+
+    // Dobles suelos y HCH invertido
+
+    else if(pattern.direction === "Alcista"){
+
+      if(close < lowest*(1-margin)){
+
+        state = "Figura invalidada";
+        stateColor = "red";
+        break;
+
+      }
+
+      if(levels.neckline > 0 &&
+         close > levels.neckline*(1+margin)){
+
+        side = "Alcista";
+        level = levels.neckline;
+
+      }
+
+    }
+
+    // Comprobar regreso a la figura
+
+    if(!side){
+
+      if(attemptedSide){
+
+        state = "Posible falsa ruptura";
+        stateColor = "yellow";
+
+      }
+
+      consecutive = 0;
+      previousSide = null;
+      breakoutDirection = null;
+      breakoutIndex = null;
+      breakoutLevel = null;
+
+      continue;
+
+    }
+
+    // Contar cierres consecutivos
+
+    if(side === previousSide){
+
+      consecutive++;
+
+    }else{
+
+      consecutive = 1;
+      breakoutDirection = null;
+      breakoutIndex = null;
+      breakoutLevel = null;
+
+    }
+
+    previousSide = side;
+    attemptedSide = side;
+
+    if(consecutive >= 2){
+
+      state = "Ruptura detectada";
+      stateColor = "green";
+
+      if(breakoutIndex === null){
+
+        breakoutDirection = side;
+        breakoutIndex = i;
+        breakoutLevel = level;
+
+      }
+
+    }else{
+
+      state = "Ruptura por confirmar";
+      stateColor = "yellow";
+
+    }
+
+  }
+
+  if(state !== "Ruptura detectada"){
+
+    breakoutDirection = null;
+    breakoutIndex = null;
+    breakoutLevel = null;
+
+  }
+
+  return {
+
+    ...pattern,
+
+    state,
+    stateColor,
+    breakoutDirection,
+    breakoutIndex,
+    breakoutLevel
+
+  };
+
+}
+
+function calculateFigureTarget(pattern){
+
+  const result = {
+
+    ...pattern,
+
+    target: null,
+    targetPercent: null,
+    projectionStatus: "Pendiente"
+
+  };
+
+  // Solo proyectar objetivos
+  // cuando exista ruptura detectada.
+
+  if(pattern.state !==
+     "Ruptura detectada"){
+
+    return result;
+
+  }
+
+  const level = pattern.breakoutLevel;
+  const height = pattern.height;
+
+  if(!Number.isFinite(level) ||
+     !Number.isFinite(height) ||
+     level <= 0 ||
+     height <= 0){
+
+    result.projectionStatus =
+      "Datos insuficientes";
+
+    return result;
+
+  }
+
+  let target = null;
+
+  // Proyeccion alcista
+
+  if(pattern.breakoutDirection ===
+     "Alcista"){
+
+    target = level+height;
+
+  }
+
+  // Proyeccion bajista
+
+  else if(pattern.breakoutDirection ===
+          "Bajista"){
+
+    target = level-height;
+
+  }
+
+  if(!Number.isFinite(target) ||
+     target <= 0){
+
+    result.projectionStatus =
+      "Proyección no válida";
+
+    return result;
+
+  }
+
+  const targetPercent =
+
+    ((target-level)/level)*100;
+
+  return {
+
+    ...result,
+
+    target,
+    targetPercent,
+
+    projectionStatus:
+      "Objetivo teórico calculado"
+
+  };
+
+}
+
+function drawChartFigure(candles,pattern){
+
+  const container = el("figuresChart");
+
+  container.textContent = "";
+
+  if(!Array.isArray(candles) ||
+     candles.length < 2){
+
+    container.textContent =
+      "No hay datos para representar.";
+
+    return;
+  }
+
+  const width = 360;
+  const height = 260;
+
+  const left = 12;
+  const right = 72;
+  const top = 20;
+  const bottom = 35;
+
+  const lastIndex = candles.length-1;
+
+  const firstPoint = pattern &&
+    pattern.points.length ?
+
+    Math.min(
+      ...pattern.points.map(p => p.index)
+    ) : lastIndex-79;
+
+  const start = Math.max(
+    0,firstPoint-8
+  );
+
+  const visible = candles.slice(start);
+
+  const prices = [];
+
+  for(const c of visible){
+
+    prices.push(
+      Number(c[2]),
+      Number(c[3])
+    );
+
+  }
+
+  if(pattern){
+
+    for(const i of [start,lastIndex]){
+
+      const levels =
+        getFigureLevels(pattern,i);
+
+      for(const value of [
+        levels.upper,
+        levels.lower,
+        levels.neckline
+      ]){
+
+        if(Number.isFinite(value) &&
+           value > 0){
+
+          prices.push(value);
+
+        }
+
+      }
+
+    }
+
+    if(Number.isFinite(pattern.target)){
+
+      prices.push(pattern.target);
+
+    }
+
+  }
+
+  const validPrices = prices.filter(
+    p => Number.isFinite(p) && p > 0
+  );
+
+  if(!validPrices.length){
+
+    container.textContent =
+      "Precios no disponibles.";
+
+    return;
+  }
+
+  let minimum = Math.min(...validPrices);
+  let maximum = Math.max(...validPrices);
+
+  const padding = Math.max(
+    (maximum-minimum)*0.10,
+    maximum*0.001
+  );
+
+  minimum -= padding;
+  maximum += padding;
+
+  function x(index){
+
+    return left+
+
+      (index-start) /
+      Math.max(1,lastIndex-start) *
+
+      (width-left-right);
+
+  }
+
+  function y(price){
+
+    return top+
+
+      (maximum-price) /
+      (maximum-minimum) *
+
+      (height-top-bottom);
+
+  }
+
+  const ns =
+    "http://www.w3.org/2000/svg";
+
+  function node(tag,attributes){
+
+    const element =
+      document.createElementNS(ns,tag);
+
+    for(const key in attributes){
+
+      element.setAttribute(
+        key,attributes[key]
+      );
+
+    }
+
+    return element;
+
+  }
+
+  const svg = node("svg",{
+
+    viewBox: "0 0 360 260",
+    width: "100%",
+    role: "img",
+
+    "aria-label":
+      "Representación de precios " +
+      "y figuras chartistas"
+
+  });
+
+  function line(x1,y1,x2,y2,color,dash){
+
+    svg.appendChild(node("line",{
+
+      x1,y1,x2,y2,
+
+      stroke: color,
+      "stroke-width": 1.4,
+      "stroke-dasharray": dash || ""
+
+    }));
+
+  }
+
+  function label(px,py,value,color){
+
+    const text = node("text",{
+
+      x: px,
+      y: py,
+      fill: color,
+      "font-size": 9
+
+    });
+
+    text.textContent = value;
+
+    svg.appendChild(text);
+
+  }
+
+  function priceText(value){
+
+    return value.toLocaleString("es-ES",{
+
+      maximumFractionDigits: 2
+
+    });
+
+  }
+
+  // Cuadricula y escala de precios
+
+  for(let i=0;i<=5;i++){
+
+    const price = maximum-
+
+      (maximum-minimum)*i/5;
+
+    const py = y(price);
+
+    line(
+      left,py,
+      width-right,py,
+      "#263449","3 4"
+    );
+
+    label(
+      width-right+5,
+      py+3,
+      priceText(price),
+      "#94a3b8"
+    );
+
+  }
+
+  // Dibujar precios de cierre
+
+  const pricePoints = visible.map(
+    (c,i) =>
+
+      x(start+i)+","+
+      y(Number(c[4]))
+
+  ).join(" ");
+
+  svg.appendChild(node("polyline",{
+
+    points: pricePoints,
+    fill: "none",
+    stroke: "#38bdf8",
+    "stroke-width": 1.8,
+    "stroke-linejoin": "round"
+
+  }));
+
+  if(pattern){
+
+    const color =
+      pattern.direction === "Alcista" ?
+      "#36d399" :
+
+      pattern.direction === "Bajista" ?
+      "#f87171" :
+
+      "#fbbf24";
+
+    const points = pattern.points
+      .map(p =>
+
+        x(p.index)+","+y(p.price)
+
+      ).join(" ");
+
+    svg.appendChild(node("polyline",{
+
+      points,
+      fill: "none",
+      stroke: color,
+      "stroke-width": 2,
+      "stroke-dasharray": "5 3"
+
+    }));
+
+    // Marcar pivotes
+
+    for(const p of pattern.points){
+
+      svg.appendChild(node("circle",{
+
+        cx: x(p.index),
+        cy: y(p.price),
+        r: 3.5,
+        fill: color
+
+      }));
+
+    }
+
+    // Dibujar lineas de la figura
+
+    const a = getFigureLevels(
+      pattern,firstPoint
+    );
+
+    const b = getFigureLevels(
+      pattern,lastIndex
+    );
+
+    if(pattern.upperLine &&
+       pattern.lowerLine){
+
+      line(
+        x(firstPoint),y(a.upper),
+        x(lastIndex),y(b.upper),
+        "#f87171","5 4"
+      );
+
+      line(
+        x(firstPoint),y(a.lower),
+        x(lastIndex),y(b.lower),
+        "#36d399","5 4"
+      );
+
+    }
+
+    else if(Number.isFinite(a.neckline) &&
+            Number.isFinite(b.neckline)){
+
+      line(
+        x(firstPoint),y(a.neckline),
+        x(lastIndex),y(b.neckline),
+        "#fbbf24","5 4"
+      );
+
+      label(
+        x(firstPoint),
+        y(a.neckline)-5,
+        "Clavicular",
+        "#fbbf24"
+      );
+
+    }
+
+    // Marcar ruptura detectada
+
+    if(Number.isInteger(
+      pattern.breakoutIndex
+    ) &&
+      Number.isFinite(
+        pattern.breakoutLevel
+      )){
+
+      svg.appendChild(node("circle",{
+
+        cx: x(pattern.breakoutIndex),
+        cy: y(pattern.breakoutLevel),
+        r: 5,
+        fill: "#fbbf24"
+
+      }));
+
+    }
+
+    // Dibujar objetivo teorico
+
+    if(Number.isFinite(pattern.target)){
+
+      line(
+        left,y(pattern.target),
+        width-right,y(pattern.target),
+        "#36d399","5 4"
+      );
+
+      label(
+        left+3,
+        y(pattern.target)-5,
+        "Objetivo teorico",
+        "#36d399"
+      );
+
+    }
+
+  }
+
+  label(
+    left,
+    height-12,
+    "Velas cerradas",
+    "#94a3b8"
+  );
+
+  container.appendChild(svg);
+
+  const legend =
+    document.createElement("p");
+
+  legend.style.fontSize = "11px";
+  legend.style.color = "#94a3b8";
+
+  legend.textContent =
+    "Azul: precio | Puntos: pivotes | " +
+    "Líneas discontinuas: niveles técnicos";
+
+  container.appendChild(legend);
+
+}
+
+function calculateChartFigures(candles){
+
+  if(!Array.isArray(candles) ||
+     candles.length < 100){
+
+    throw new Error(
+      "No hay suficientes velas."
+    );
+
+  }
+
+  for(const candle of candles){
+
+    const shape =
+      calculateCandleShape(candle);
+
+    if(!shape ||
+       shape.timestamp >= Date.now()){
+
+      throw new Error(
+        "Datos de velas no válidos."
+      );
+
+    }
+
+  }
+
+  const pivots =
+    detectChartPivots(candles,3);
+
+  const candidates = [
+
+    ...detectDoubleChartPatterns(
+      candles,pivots
+    ),
+
+    ...detectHeadShouldersPatterns(
+      candles,pivots
+    ),
+
+    ...detectTrianglePatterns(
+      candles,pivots
+    ),
+
+    ...detectChannelPatterns(
+      candles,pivots
+    )
+
+  ];
+
+  const patterns = candidates.map(
+    pattern => {
+
+      const evaluated =
+        evaluateFigureBreakout(
+          pattern,candles
+        );
+
+      return calculateFigureTarget(
+        evaluated
+      );
+
+    }
+  );
+
+  function priority(pattern){
+
+    let score = 0;
+
+    if(pattern.state ===
+       "Ruptura detectada"){
+
+      score += 40;
+
+    }
+
+    else if(pattern.state ===
+            "Ruptura por confirmar"){
+
+      score += 30;
+
+    }
+
+    else if(pattern.state ===
+            "Ruptura pendiente"){
+
+      score += 20;
+
+    }
+
+    else if(pattern.state ===
+            "Posible falsa ruptura"){
+
+      score += 10;
+
+    }
+
+    if(pattern.quality === "Alta"){
+      score += 5;
+    }
+
+    return score;
+
+  }
+
+  patterns.sort((a,b) =>
+
+    priority(b)-priority(a) ||
+    b.endIndex-a.endIndex
+
+  );
+
+  return {
+    candles,
+    pivots,
+    patterns
+  };
+
+}
+
+async function getChartFigures(
+  symbol,interval
+){
+
+  const candles =
+    await getMultiCandles(
+      symbol,interval
+    );
+
+  const durations = {
+
+    "5m": 300000,
+    "15m": 900000,
+    "1h": 3600000,
+    "4h": 14400000,
+    "1d": 86400000
+
+  };
+
+  const duration =
+    durations[interval];
+
+  if(!duration){
+
+    throw new Error(
+      "Temporalidad no compatible."
+    );
+
+  }
+
+  const lastCandle =
+    candles[candles.length-1];
+
+  const timestamp =
+    Number(lastCandle[6]);
+
+  const age =
+    Date.now()-timestamp;
+
+  if(!Number.isFinite(timestamp) ||
+     age < 0 ||
+     age > duration*2){
+
+    throw new Error(
+      "Los datos no están actualizados."
+    );
+
+  }
+
+  // Comprobar continuidad de velas
+
+  for(let i=1;i<candles.length;i++){
+
+    const previous =
+      Number(candles[i-1][6]);
+
+    const current =
+      Number(candles[i][6]);
+
+    if(current-previous !== duration){
+
+      throw new Error(
+        "Hay velas discontinuas."
+      );
+
+    }
+
+  }
+
+  const data =
+    calculateChartFigures(candles);
+
+  return {
+
+    ...data,
+
+    symbol,
+    interval,
+    timestamp
+
+  };
+
+}
+
+function showChartFigures(data){
+
+  el("figuresStatus").textContent =
+
+    "Análisis completado: "+
+    data.symbol+" | "+
+    data.interval+" | "+
+    new Date(data.timestamp)
+      .toLocaleString("es-ES");
+
+  const results = el("figuresResults");
+
+  results.textContent = "";
+
+  const patterns = data.patterns;
+
+  if(!patterns.length){
+
+    setMetric(
+      "figureName",
+      "Sin figura","neutral"
+    );
+
+    setMetric(
+      "figureDirection",
+      "Neutral","yellow"
+    );
+
+    setMetric(
+      "figureState",
+      "No aplicable","neutral"
+    );
+
+    setMetric(
+      "figureQuality",
+      "--","neutral"
+    );
+
+    setMetric(
+      "figureBreakout",
+      "--","neutral"
+    );
+
+    setMetric(
+      "figureTarget",
+      "--","neutral"
+    );
+
+    results.textContent =
+      "No se han detectado figuras "+
+      "con los criterios actuales.";
+
+    el("figuresConclusion").textContent =
+      "No existe una estructura "+
+      "chartista reconocida en este análisis.";
+
+    drawChartFigure(
+      data.candles,null
+    );
+
+    return;
+
+  }
+
+  const main = patterns[0];
+
+  setMetric(
+    "figureName",
+    main.name,
+    main.color
+  );
+
+  setMetric(
+    "figureDirection",
+    main.direction,
+    main.color
+  );
+
+  setMetric(
+    "figureState",
+    main.state,
+    main.stateColor
+  );
+
+  setMetric(
+    "figureQuality",
+    main.quality,
+    main.quality === "Alta" ?
+    "green" : "yellow"
+  );
+
+  let breakoutText = "--";
+
+  if(Number.isFinite(main.breakoutLevel)){
+
+    breakoutText =
+      format(main.breakoutLevel);
+
+  }
+
+  else if(
+    Number.isFinite(main.upperBreakout) &&
+    Number.isFinite(main.lowerBreakout)
+  ){
+
+    breakoutText =
+      "Sup: "+format(main.upperBreakout)+
+      " | Inf: "+format(main.lowerBreakout);
+
+  }
+
+  else if(Number.isFinite(main.breakout)){
+
+    breakoutText =
+      format(main.breakout);
+
+  }
+
+  setMetric(
+    "figureBreakout",
+    breakoutText,
+    "yellow"
+  );
+
+  setMetric(
+    "figureTarget",
+
+    Number.isFinite(main.target) ?
+    format(main.target)+" USDT" :
+    "--",
+
+    Number.isFinite(main.target) ?
+    "green" : "neutral"
+  );
+
+  // Mostrar todas las figuras detectadas
+
+  for(const pattern of patterns){
+
+    const item =
+      document.createElement("div");
+
+    item.style.background = "#0b1220";
+    item.style.padding = "12px";
+    item.style.borderRadius = "10px";
+    item.style.marginBottom = "10px";
+
+    const title =
+      document.createElement("strong");
+
+    title.textContent = pattern.name;
+
+    title.style.color =
+
+      pattern.direction === "Alcista" ?
+      "#36d399" :
+
+      pattern.direction === "Bajista" ?
+      "#f87171" :
+
+      "#fbbf24";
+
+    item.appendChild(title);
+
+    const details =
+      document.createElement("p");
+
+    details.textContent =
+
+      pattern.state+
+      " | Calidad: "+pattern.quality;
+
+    item.appendChild(details);
+
+    const description =
+      document.createElement("p");
+
+    description.textContent =
+      pattern.description;
+
+    item.appendChild(description);
+
+    if(Number.isFinite(pattern.target)){
+
+      const target =
+        document.createElement("p");
+
+      target.textContent =
+
+        "Objetivo teórico: "+
+        format(pattern.target)+
+        " USDT ("+
+        pattern.targetPercent.toFixed(2)+
+        "%)";
+
+      item.appendChild(target);
+
+    }
+
+    const button =
+      document.createElement("button");
+
+    button.textContent =
+      "📊 Ver figura en el gráfico";
+
+    button.onclick = function(){
+
+      drawChartFigure(
+        data.candles,pattern
+      );
+
+    };
+
+    item.appendChild(button);
+
+    results.appendChild(item);
+
+  }
+
+  let conclusion =
+
+    "Figuras detectadas: "+
+    patterns.length+". "+
+    "Figura principal: "+
+    main.name+". "+
+    main.state+". ";
+
+  if(main.breakoutDirection){
+
+    conclusion +=
+
+      "Dirección de ruptura: "+
+      main.breakoutDirection+". ";
+
+  }
+
+  if(Number.isFinite(main.target)){
+
+    conclusion +=
+
+      "Objetivo teórico: "+
+      format(main.target)+" USDT. ";
+
+  }
+
+  conclusion +=
+
+    "La calidad geométrica no "+
+    "representa una probabilidad "+
+    "de éxito. Las proyecciones "+
+    "son orientativas.";
+
+  el("figuresConclusion").textContent =
+    conclusion;
+
+  drawChartFigure(
+    data.candles,main
+  );
+
+}
+
+function resetChartFigures(){
+
+  const button = el("figuresButton");
+
+  button.figureRequest = null;
+  button.disabled = false;
+
+  el("figuresStatus").textContent =
+    "Esperando análisis.";
+
+  el("figuresChart").textContent =
+    "Gráfico pendiente de análisis.";
+
+  const ids = [
+
+    "figureName",
+    "figureDirection",
+    "figureState",
+    "figureQuality",
+    "figureBreakout",
+    "figureTarget"
+
+  ];
+
+  for(const id of ids){
+
+    setMetric(id,"--","neutral");
+
+  }
+
+  el("figuresResults").textContent =
+    "Todavía no hay figuras analizadas.";
+
+  el("figuresConclusion").textContent =
+    "Interpretación pendiente.";
+
+}
+
+async function analyzeChartPatterns(){
+
+  if(!appPassword || working){
+    return;
+  }
+
+  resetChartFigures();
+
+  const button =
+    el("figuresButton");
+
+  const market =
+    el("market").value;
+
+  if(![
+    "BINANCE:BTCUSDT",
+    "BINANCE:ETHUSDT"
+  ].includes(market)){
+
+    el("figuresStatus").textContent =
+
+      "Detector disponible para "+
+      "Bitcoin y Ethereum.";
+
+    return;
+
+  }
+
+  const symbol =
+    market.split(":")[1];
+
+  const selected =
+    el("interval").value;
+
+  const intervals = {
+
+    "5": "5m",
+    "15": "15m",
+    "60": "1h",
+    "240": "4h",
+    "D": "1d",
+    "1D": "1d"
+
+  };
+
+  const interval =
+    intervals[selected] || selected;
+
+  const sessionPassword =
+    appPassword;
+
+  const request = Symbol();
+
+  button.figureRequest = request;
+  button.disabled = true;
+
+  el("figuresStatus").textContent =
+
+    "Analizando figuras chartistas...";
+
+  try{
+
+    const data =
+      await getChartFigures(
+        symbol,interval
+      );
+
+    if(!appPassword ||
+       appPassword !== sessionPassword ||
+       button.figureRequest !== request ||
+       el("market").value !== market ||
+       el("interval").value !== selected){
+
+      return;
+
+    }
+
+    showChartFigures(data);
+
+  }catch(error){
+
+    if(appPassword &&
+       button.figureRequest === request){
+
+      resetChartFigures();
+
+      el("figuresStatus").textContent =
+        "Error: "+error.message;
+
+    }
+
+  }finally{
+
+    if(button.figureRequest === request){
 
       button.disabled = false;
 
