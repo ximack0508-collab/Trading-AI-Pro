@@ -3309,7 +3309,20 @@ async function analyzeCandlePatterns(){
 
   const button = el("patternsButton");
 
-  const symbol = el("market").value;
+  
+const market = el("market").value;
+
+if(!["BINANCE:BTCUSDT",
+     "BINANCE:ETHUSDT"].includes(market)){
+
+  el("patternsStatus").textContent =
+    "Detector disponible para Bitcoin y Ethereum.";
+
+  return;
+}
+
+const symbol = market.split(":")[1];
+
 
   const selected = el("interval").value;
 
@@ -3355,7 +3368,7 @@ async function analyzeCandlePatterns(){
     if(!appPassword ||
        appPassword !== sessionPassword ||
        button.patternRequest !== request ||
-       el("market").value !== symbol ||
+       el("market").value !== market ||
        el("interval").value !== selected){
 
       return;
