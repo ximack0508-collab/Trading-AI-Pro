@@ -1056,7 +1056,7 @@ async function manualAnalyze(){
 
 setInterval(async()=>{
 
- if(!el("refresh").checked||working||document.hidden)return;
+ if(!appPassword||!el("refresh").checked||working||document.hidden)return;
 
  busy(true);
 
