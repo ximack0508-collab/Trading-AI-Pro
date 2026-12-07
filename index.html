@@ -578,6 +578,7 @@ async function loginApp(){
 
 function logoutApp(){
  stopRadar();
+ el("refresh").checked = false;
 
  appPassword = "";
 
