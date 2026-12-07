@@ -1335,7 +1335,7 @@ function clearTrades(){
 }
 
 showTrades();
-;
+ 
  let radarTimer = null;
 let radarVersion = 0;
 
@@ -1429,7 +1429,7 @@ async function scanRadar(version){
       );
 
       const signal = radarEMA(macd,9);
-      const rsi = radarRSI(prices);
+      const rsi = rsiCalc(prices);
 
       const i = prices.length-1;
 
