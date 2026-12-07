@@ -324,6 +324,63 @@ Evaluación pendiente.
 </div>
 
 <div class="card">
+
+<h2>🕯️ Patrones de velas japonesas</h2>
+
+<p class="note">
+Detección automática de patrones
+alcistas, bajistas y de indecisión.
+</p>
+
+<button id="patternsButton"
+onclick="analyzeCandlePatterns()">
+🕯️ Detectar patrones
+</button>
+
+<p id="patternsStatus">
+Esperando análisis.
+</p>
+
+<div class="grid">
+
+<div class="metric">
+<span>Patrón detectado</span>
+<strong id="patternName">--</strong>
+</div>
+
+<div class="metric">
+<span>Dirección potencial</span>
+<strong id="patternDirection">--</strong>
+</div>
+
+<div class="metric">
+<span>Contexto de tendencia</span>
+<strong id="patternContext">--</strong>
+</div>
+
+<div class="metric">
+<span>Confirmación técnica</span>
+<strong id="patternConfirmation">--</strong>
+</div>
+
+</div>
+
+<div id="patternsResults"
+style="margin-top:15px">
+Todavía no hay patrones analizados.
+</div>
+
+<div id="patternsConclusion"
+style="background:#0b1220;
+padding:15px;
+margin-top:15px;
+border-radius:12px">
+Interpretación pendiente.
+</div>
+
+</div>
+
+<div class="card">
 <h2 class="green">🟢 Escenario alcista</h2>
 <p class="note">
 Hipótesis de ruptura de resistencia.
@@ -2515,6 +2572,814 @@ function advancedDataIsFresh(d){
 
   return age >= 0 &&
     age <= duration * 2;
+
+}
+
+function calculateCandleShape(c){
+
+  const open = Number(c[1]);
+  const high = Number(c[2]);
+  const low = Number(c[3]);
+  const close = Number(c[4]);
+
+  const timestamp = Number(c[6]);
+
+  if(![open,high,low,close,timestamp]
+    .every(Number.isFinite)){
+    return null;
+  }
+
+  if(low <= 0 ||
+    high < Math.max(open,close) ||
+    low > Math.min(open,close) ||
+    high <= low){
+    return null;
+  }
+
+  const body = Math.abs(close - open);
+
+  const range = high - low;
+
+  const upperWick =
+    high - Math.max(open,close);
+
+  const lowerWick =
+    Math.min(open,close) - low;
+
+  const bodyRatio = body / range;
+
+  const upperRatio = upperWick / range;
+
+  const lowerRatio = lowerWick / range;
+
+  return {
+    open,
+    high,
+    low,
+    close,
+    timestamp,
+    body,
+    range,
+    upperWick,
+    lowerWick,
+    bodyRatio,
+    upperRatio,
+    lowerRatio,
+    bullish: close > open,
+    bearish: close < open,
+    doji: bodyRatio <= 0.1
+  };
+
+}
+
+function detectSingleCandlePatterns(c,trend){
+
+  const patterns = [];
+
+  if(!c) return patterns;
+
+  const context = String(trend)
+    .trim().toLowerCase();
+
+  // Detectar Doji
+
+  if(c.doji){
+
+    patterns.push({
+      name: "Doji",
+      direction: "Neutral",
+      color: "yellow",
+      candles: 1,
+      description:
+        "Indecisión entre compradores " +
+        "y vendedores."
+    });
+
+    return patterns;
+  }
+
+  // Forma de martillo
+
+  const hammerShape =
+    c.bodyRatio <= 0.35 &&
+    c.lowerWick >= c.body * 2 &&
+    c.lowerRatio >= 0.60 &&
+    c.upperRatio <= 0.15;
+
+  // Detectar Martillo
+
+  if(hammerShape &&
+    context === "bajista"){
+
+    patterns.push({
+      name: "Martillo",
+      direction: "Alcista",
+      color: "green",
+      candles: 1,
+      description:
+        "Posible reversión alcista " +
+        "después de una tendencia bajista."
+    });
+
+  }
+
+  // Detectar Hombre colgado
+
+  if(hammerShape &&
+    context === "alcista"){
+
+    patterns.push({
+      name: "Hombre colgado",
+      direction: "Bajista",
+      color: "red",
+      candles: 1,
+      description:
+        "Posible debilitamiento " +
+        "de la tendencia alcista."
+    });
+
+  }
+
+  // Detectar Estrella fugaz
+
+  const shootingStarShape =
+    c.bodyRatio <= 0.35 &&
+    c.upperWick >= c.body * 2 &&
+    c.upperRatio >= 0.60 &&
+    c.lowerRatio <= 0.15;
+
+  if(shootingStarShape &&
+    context === "alcista"){
+
+    patterns.push({
+      name: "Estrella fugaz",
+      direction: "Bajista",
+      color: "red",
+      candles: 1,
+      description:
+        "Posible rechazo de precios " +
+        "altos tras una tendencia alcista."
+    });
+
+  }
+
+  return patterns;
+
+}
+
+function detectDoubleCandlePatterns(a,b,trend){
+
+  const patterns = [];
+
+  if(!a || !b) return patterns;
+
+  const context = String(trend)
+    .trim().toLowerCase();
+
+  if(a.doji || b.doji){
+    return patterns;
+  }
+
+  // Comprobar orden cronológico
+
+  if(b.timestamp <= a.timestamp){
+    return patterns;
+  }
+
+  // Envolvente alcista
+
+  const bullishEngulfing =
+    a.bearish &&
+    b.bullish &&
+    b.open <= a.close &&
+    b.close >= a.open &&
+    b.body > a.body &&
+    b.bodyRatio >= 0.50;
+
+  if(bullishEngulfing &&
+    context === "bajista"){
+
+    patterns.push({
+      name: "Envolvente alcista",
+      direction: "Alcista",
+      color: "green",
+      candles: 2,
+      description:
+        "La segunda vela alcista envuelve " +
+        "el cuerpo de la vela bajista anterior. " +
+        "Posible cambio de dirección."
+    });
+
+  }
+
+  // Envolvente bajista
+
+  const bearishEngulfing =
+    a.bullish &&
+    b.bearish &&
+    b.open >= a.close &&
+    b.close <= a.open &&
+    b.body > a.body &&
+    b.bodyRatio >= 0.50;
+
+  if(bearishEngulfing &&
+    context === "alcista"){
+
+    patterns.push({
+      name: "Envolvente bajista",
+      direction: "Bajista",
+      color: "red",
+      candles: 2,
+      description:
+        "La segunda vela bajista envuelve " +
+        "el cuerpo de la vela alcista anterior. " +
+        "Posible debilitamiento alcista."
+    });
+
+  }
+
+  return patterns;
+
+}
+
+function detectTripleCandlePatterns(a,b,c,trend){
+
+  const patterns = [];
+
+  if(!a || !b || !c){
+    return patterns;
+  }
+
+  const context = String(trend)
+    .trim().toLowerCase();
+
+  // Comprobar orden cronológico
+
+  if(b.timestamp <= a.timestamp ||
+     c.timestamp <= b.timestamp){
+
+    return patterns;
+  }
+
+  // Tamaño de los cuerpos
+
+  const firstStrong =
+    a.bodyRatio >= 0.50;
+
+  const middleSmall =
+    b.bodyRatio <= 0.30 &&
+    b.body <= a.body * 0.40 &&
+    b.body <= c.body * 0.40;
+
+  const thirdStrong =
+    c.bodyRatio >= 0.50;
+
+  const midpoint =
+    (a.open + a.close) / 2;
+
+  // Estrella de la mañana
+
+  const morningStar =
+    a.bearish &&
+    c.bullish &&
+    firstStrong &&
+    middleSmall &&
+    thirdStrong &&
+    Math.max(b.open,b.close) <= midpoint &&
+    c.close > midpoint;
+
+  if(morningStar &&
+    context === "bajista"){
+
+    patterns.push({
+      name: "Estrella de la mañana",
+      direction: "Alcista",
+      color: "green",
+      candles: 3,
+      description:
+        "Patrón de tres velas que indica " +
+        "un posible cambio de presión " +
+        "hacia los compradores."
+    });
+
+  }
+
+  // Estrella de la tarde
+
+  const eveningStar =
+    a.bullish &&
+    c.bearish &&
+    firstStrong &&
+    middleSmall &&
+    thirdStrong &&
+    Math.min(b.open,b.close) >= midpoint &&
+    c.close < midpoint;
+
+  if(eveningStar &&
+    context === "alcista"){
+
+    patterns.push({
+      name: "Estrella de la tarde",
+      direction: "Bajista",
+      color: "red",
+      candles: 3,
+      description:
+        "Patrón de tres velas que indica " +
+        "un posible cambio de presión " +
+        "hacia los vendedores."
+    });
+
+  }
+
+  return patterns;
+
+}
+
+function calculatePatternContext(candles,count){
+
+  if(!Array.isArray(candles) ||
+     candles.length < 100 + count){
+
+    return "Sin datos";
+  }
+
+  const previous = candles.slice(0,-count);
+
+  const data =
+    calculateMultiIndicators(previous);
+
+  if(!data ||
+    ![data.price,data.ema20,data.ema50]
+    .every(Number.isFinite)){
+
+    return "Sin datos";
+  }
+
+  if(data.price > data.ema20 &&
+     data.ema20 > data.ema50){
+
+    return "Alcista";
+  }
+
+  if(data.price < data.ema20 &&
+     data.ema20 < data.ema50){
+
+    return "Bajista";
+  }
+
+  return "Lateral";
+
+}
+
+function confirmCandlePattern(pattern,d){
+
+  if(!pattern || !d ||
+    ![d.price,d.ema20,d.ema50,
+      d.rsi,d.histogram]
+    .every(Number.isFinite)){
+
+    return {
+      score: 0,
+      label: "Sin datos",
+      color: "yellow"
+    };
+  }
+
+  if(pattern.direction === "Neutral"){
+
+    return {
+      score: 0,
+      label: "Indecisión",
+      color: "yellow"
+    };
+  }
+
+  let score = 0;
+
+  // Confirmación alcista
+
+  if(pattern.direction === "Alcista"){
+
+    if(d.price > d.ema20){
+      score++;
+    }
+
+    if(d.ema20 > d.ema50){
+      score++;
+    }
+
+    if(d.rsi > 50){
+      score++;
+    }
+
+    if(d.histogram > 0){
+      score++;
+    }
+
+  }
+
+  // Confirmación bajista
+
+  if(pattern.direction === "Bajista"){
+
+    if(d.price < d.ema20){
+      score++;
+    }
+
+    if(d.ema20 < d.ema50){
+      score++;
+    }
+
+    if(d.rsi < 50){
+      score++;
+    }
+
+    if(d.histogram < 0){
+      score++;
+    }
+
+  }
+
+  let label = "Sin respaldo";
+  let color = "yellow";
+
+  if(score === 1){
+    label = "Débil";
+  }
+
+  if(score === 2){
+    label = "Parcial";
+  }
+
+  if(score === 3){
+    label = "Alta";
+    color = pattern.color;
+  }
+
+  if(score === 4){
+    label = "Completa";
+    color = pattern.color;
+  }
+
+  return {
+    score,
+    label,
+    color
+  };
+
+}
+
+async function getDetectedPatterns(symbol,interval){
+
+  const candles =
+    await getMultiCandles(symbol,interval);
+
+  const duration = {
+    "1m": 60000,
+    "3m": 180000,
+    "5m": 300000,
+    "15m": 900000,
+    "30m": 1800000,
+    "1h": 3600000,
+    "2h": 7200000,
+    "4h": 14400000,
+    "6h": 21600000,
+    "8h": 28800000,
+    "12h": 43200000,
+    "1d": 86400000,
+    "3d": 259200000,
+    "1w": 604800000
+  }[interval];
+
+  if(!duration){
+    throw new Error(
+      "Temporalidad no compatible."
+    );
+  }
+
+  if(candles.length < 103){
+    throw new Error(
+      "No hay suficientes velas."
+    );
+  }
+
+  const a = calculateCandleShape(
+    candles[candles.length - 3]
+  );
+
+  const b = calculateCandleShape(
+    candles[candles.length - 2]
+  );
+
+  const c = calculateCandleShape(
+    candles[candles.length - 1]
+  );
+
+  if(!a || !b || !c){
+    throw new Error(
+      "Datos de velas no válidos."
+    );
+  }
+
+  if(c.timestamp >= Date.now() ||
+     Date.now() - c.timestamp > duration * 2){
+
+    throw new Error(
+      "Datos antiguos o vela sin cerrar."
+    );
+  }
+
+  if(b.timestamp - a.timestamp !== duration ||
+     c.timestamp - b.timestamp !== duration){
+
+    throw new Error(
+      "Las velas no son consecutivas."
+    );
+  }
+
+  const context1 =
+    calculatePatternContext(candles,1);
+
+  const context2 =
+    calculatePatternContext(candles,2);
+
+  const context3 =
+    calculatePatternContext(candles,3);
+
+  const patterns = [
+
+    ...detectSingleCandlePatterns(
+      c,context1
+    ).map(p => ({
+      ...p,context:context1
+    })),
+
+    ...detectDoubleCandlePatterns(
+      b,c,context2
+    ).map(p => ({
+      ...p,context:context2
+    })),
+
+    ...detectTripleCandlePatterns(
+      a,b,c,context3
+    ).map(p => ({
+      ...p,context:context3
+    }))
+
+  ];
+
+  const data =
+    calculateMultiIndicators(candles);
+
+  const results = patterns.map(p => ({
+
+    ...p,
+
+    confirmation:
+      confirmCandlePattern(p,data)
+
+  }));
+
+  results.sort((a,b) =>
+
+    b.confirmation.score -
+    a.confirmation.score ||
+
+    b.candles - a.candles
+
+  );
+
+  return {
+    symbol,
+    interval,
+    timestamp: c.timestamp,
+    context: context1,
+    patterns: results
+  };
+
+}
+
+function showCandlePatterns(data){
+
+  const results = el("patternsResults");
+
+  results.textContent = "";
+
+  el("patternsStatus").textContent =
+    "Análisis completado: " +
+    data.symbol + " | " +
+    data.interval + " | " +
+    new Date(data.timestamp)
+    .toLocaleString("es-ES");
+
+  if(!data.patterns.length){
+
+    el("patternName").textContent =
+      "Sin patrón";
+
+    el("patternDirection").textContent =
+      "Neutral";
+
+    el("patternContext").textContent =
+      data.context;
+
+    el("patternConfirmation").textContent =
+      "No aplicable";
+
+    results.textContent =
+      "No se han detectado patrones " +
+      "en la última vela cerrada.";
+
+    el("patternsConclusion").textContent =
+      "No existe un patrón reconocido " +
+      "con los criterios actuales.";
+
+    return;
+  }
+
+  const best = data.patterns[0];
+
+  el("patternName").textContent =
+    best.name;
+
+  el("patternDirection").textContent =
+    best.direction;
+
+  el("patternContext").textContent =
+    best.context;
+
+  el("patternConfirmation").textContent =
+    best.direction === "Neutral" ?
+    "Indecisión" :
+    best.confirmation.label +
+    " (" + best.confirmation.score + "/4)";
+
+  data.patterns.forEach(p => {
+
+    const item =
+      document.createElement("div");
+
+    item.style.background = "#1e293b";
+    item.style.padding = "15px";
+    item.style.marginBottom = "10px";
+    item.style.borderRadius = "12px";
+
+    const title =
+      document.createElement("strong");
+
+    title.textContent = p.name;
+
+    title.style.color =
+      p.color === "green" ? "#22c55e" :
+      p.color === "red" ? "#ef4444" :
+      "#eab308";
+
+    const details =
+      document.createElement("p");
+
+    details.textContent =
+      p.direction + " | " +
+      p.candles + " vela(s) | " +
+      p.confirmation.label;
+
+    const description =
+      document.createElement("p");
+
+    description.textContent =
+      p.description;
+
+    item.appendChild(title);
+    item.appendChild(details);
+    item.appendChild(description);
+
+    results.appendChild(item);
+
+  });
+
+  el("patternsConclusion").textContent =
+    best.direction === "Neutral" ?
+
+    best.name +
+    ": existe indecisión en el mercado." :
+
+    best.name +
+    ": posible dirección " +
+    best.direction.toLowerCase() +
+    " con respaldo técnico de " +
+    best.confirmation.score +
+    " de 4 criterios. " +
+    "No garantiza una reversión.";
+
+}
+
+function resetCandlePatterns(){
+ el("patternsButton").patternRequest = null;
+ 
+  el("patternsButton").disabled = false;
+
+  el("patternsStatus").textContent =
+    "Esperando análisis.";
+
+  el("patternName").textContent = "--";
+
+  el("patternDirection").textContent = "--";
+
+  el("patternContext").textContent = "--";
+
+  el("patternConfirmation").textContent =
+    "--";
+
+  el("patternsResults").textContent =
+    "Todavía no hay patrones analizados.";
+
+  el("patternsConclusion").textContent =
+    "Interpretación pendiente.";
+
+}
+
+async function analyzeCandlePatterns(){
+
+  if(!appPassword || working){
+    return;
+  }
+
+  resetCandlePatterns();
+
+  const button = el("patternsButton");
+
+  const symbol = el("market").value;
+
+  const selected = el("interval").value;
+
+  const intervals = {
+    "1": "1m",
+    "3": "3m",
+    "5": "5m",
+    "15": "15m",
+    "30": "30m",
+    "60": "1h",
+    "120": "2h",
+    "240": "4h",
+    "360": "6h",
+    "480": "8h",
+    "720": "12h",
+    "D": "1d",
+    "1D": "1d",
+    "W": "1w",
+    "1W": "1w"
+  };
+
+  const interval =
+    intervals[selected] || selected;
+
+  const sessionPassword = appPassword;
+
+  const request = Symbol();
+
+  button.patternRequest = request;
+
+  button.disabled = true;
+
+  el("patternsStatus").textContent =
+    "Analizando velas japonesas...";
+
+  try{
+
+    const data =
+      await getDetectedPatterns(
+        symbol,interval
+      );
+
+    if(!appPassword ||
+       appPassword !== sessionPassword ||
+       button.patternRequest !== request ||
+       el("market").value !== symbol ||
+       el("interval").value !== selected){
+
+      return;
+    }
+
+    showCandlePatterns(data);
+
+  }catch(error){
+
+    if(appPassword &&
+       button.patternRequest === request){
+
+      el("patternsStatus").textContent =
+        "Error: " + error.message;
+
+    }
+
+  }finally{
+
+    if(button.patternRequest === request){
+
+      button.disabled = false;
+
+    }
+
+  }
 
 }
 
