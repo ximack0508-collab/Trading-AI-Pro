@@ -622,7 +622,7 @@ function logoutApp(){
 }
 
 let marketData=null;
-
+let multiData = [];
 const metricIds=[
 "price","trend","rsi","macd","signal",
 "histogram","ema20","ema50","support",
@@ -1618,7 +1618,7 @@ const multiIntervals = [
   {code:"1d",label:"1 día"}
 ];
 
-let multiData = [];
+
 
 async function getMultiCandles(symbol,interval){
 
