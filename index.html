@@ -614,7 +614,17 @@ function logoutApp(){
  el("refresh").checked = false;
 
  appPassword = "";
+ multiData = [];
 
+ el("multiResults").textContent =
+ "Todavía no hay datos.";
+
+ el("multiSummary").textContent =
+ "Evaluación global pendiente.";
+
+ el("multiStatus").textContent =
+ "Esperando análisis.";
+ 
  el("answer").textContent = "";
  el("question").value = "";
  el("status").textContent = "Sesión cerrada.";
