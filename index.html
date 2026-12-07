@@ -645,6 +645,16 @@ function setMetric(id,value,color){
 function changeChart(){
 
  marketData=null;
+  multiData = [];
+
+ el("multiResults").textContent =
+ "Todavía no hay datos.";
+
+ el("multiSummary").textContent =
+ "Evaluación global pendiente.";
+
+ el("multiStatus").textContent =
+ "Esperando análisis.";
 
  metricIds.forEach(id=>{
   el(id).textContent="--";
@@ -1645,6 +1655,307 @@ async function getMultiCandles(symbol,interval){
   }
 
   return candles;
+}
+
+function calculateMultiIndicators(candles){
+
+  const closes = candles.map(
+    c => Number(c[4])
+  );
+
+  const price = last(closes);
+
+  const ema20 = last(ema(closes,20));
+  const ema50 = last(ema(closes,50));
+
+  const rsi = rsiCalc(closes);
+
+  const fast = ema(closes,12);
+  const slow = ema(closes,26);
+
+  const macdSeries = fast.map(
+    (v,i) => v-slow[i]
+  );
+
+  const macd = last(macdSeries);
+  const signal = last(ema(macdSeries,9));
+  const histogram = macd-signal;
+
+  const atr = atrCalc(candles);
+
+  let trend = "Lateral";
+
+  if(price > ema20 && ema20 > ema50){
+    trend = "Alcista";
+  }
+
+  if(price < ema20 && ema20 < ema50){
+    trend = "Bajista";
+  }
+
+  return {
+    price,
+    ema20,
+    ema50,
+    rsi,
+    macd,
+    signal,
+    histogram,
+    atr,
+    trend,
+    timestamp: new Date(
+      Number(last(candles)[6])
+    ).toISOString()
+  };
+}
+
+async function analyzeMultiTimeframe(){
+
+  if(working || !appPassword) return;
+
+  const market = el("market").value;
+  const status = el("multiStatus");
+  const results = el("multiResults");
+  const summary = el("multiSummary");
+
+  multiData = [];
+  results.textContent = "";
+  summary.textContent = "Evaluación pendiente.";
+
+  if(!["BINANCE:BTCUSDT",
+       "BINANCE:ETHUSDT"].includes(market)){
+
+    status.textContent =
+      "Disponible para Bitcoin y Ethereum.";
+
+    return;
+  }
+
+  const symbol = market.split(":")[1];
+  const sessionPassword = appPassword;
+
+  busy(true);
+
+  el("multiButton").disabled = true;
+  el("multiAI").disabled = true;
+
+  try{
+
+    for(const interval of multiIntervals){
+
+      status.textContent =
+        "Analizando "+symbol+
+        " · "+interval.label+"...";
+
+      const candles = await getMultiCandles(
+        symbol,interval.code
+      );
+
+      if(!appPassword ||
+         appPassword !== sessionPassword){
+
+        multiData = [];
+        results.textContent = "";
+        status.textContent = "Análisis cancelado.";
+        return;
+      }
+
+      const data = calculateMultiIndicators(
+        candles
+      );
+
+      multiData.push({
+        symbol,
+        interval:interval.code,
+        label:interval.label,
+        ...data
+      });
+
+      const color =
+        data.trend === "Alcista" ? "#36d399" :
+        data.trend === "Bajista" ? "#f87171" :
+        "#fbbf24";
+
+      const card = document.createElement("div");
+
+      card.style.cssText =
+        "background:#0b1220;"+
+        "padding:15px;"+
+        "margin:10px 0;"+
+        "border-radius:12px;";
+
+      card.innerHTML = `
+        <h3>${interval.label}</h3>
+
+        <p style="color:${color}">
+          Tendencia: ${data.trend}
+        </p>
+
+        <p>Precio: ${format(data.price)} USDT</p>
+
+        <p>RSI: ${format(data.rsi)}</p>
+
+        <p>EMA 20: ${format(data.ema20)}</p>
+
+        <p>EMA 50: ${format(data.ema50)}</p>
+
+        <p>MACD: ${format(data.macd)}</p>
+
+        <p>ATR: ${format(data.atr)}</p>
+      `;
+
+      results.appendChild(card);
+    }
+
+    const bullish = multiData.filter(
+      d => d.trend === "Alcista"
+    ).length;
+
+    const bearish = multiData.filter(
+      d => d.trend === "Bajista"
+    ).length;
+
+    const lateral = multiData.filter(
+      d => d.trend === "Lateral"
+    ).length;
+
+    let globalTrend = "Tendencias mixtas";
+    let globalColor = "#fbbf24";
+
+    if(bullish >= 4){
+      globalTrend = "Predominio alcista";
+      globalColor = "#36d399";
+    }
+
+    if(bearish >= 4){
+      globalTrend = "Predominio bajista";
+      globalColor = "#f87171";
+    }
+
+    if(lateral >= 4){
+      globalTrend = "Predominio lateral";
+    }
+
+    summary.innerHTML = `
+      <h3 style="color:${globalColor}">
+        ${globalTrend}
+      </h3>
+
+      <p>🟢 Alcistas: ${bullish}/5</p>
+      <p>🔴 Bajistas: ${bearish}/5</p>
+      <p>🟡 Laterales: ${lateral}/5</p>
+
+      <p class="note">
+        Evaluación orientativa.
+        No garantiza movimientos futuros.
+      </p>
+    `;
+
+    status.textContent =
+      symbol+" · 5 temporalidades analizadas.";
+
+  }catch(error){
+
+    multiData = [];
+    results.textContent = "";
+    summary.textContent = "Análisis incompleto.";
+
+    status.textContent =
+      "Error: "+error.message;
+
+  }finally{
+
+    busy(false);
+
+    el("multiButton").disabled = false;
+    el("multiAI").disabled = false;
+  }
+}
+
+async function analyzeMultiAI(){
+
+  if(working || !appPassword) return;
+
+  const status = el("multiStatus");
+
+  if(multiData.length !== 5){
+
+    status.textContent =
+      "Primero analiza las cinco temporalidades.";
+
+    return;
+  }
+
+  const symbol = el("market").value.split(":")[1];
+
+  if(multiData.some(d => d.symbol !== symbol)){
+
+    status.textContent =
+      "El activo ha cambiado. Analiza nuevamente.";
+
+    return;
+  }
+
+  busy(true);
+
+  el("multiButton").disabled = true;
+  el("multiAI").disabled = true;
+
+  status.textContent =
+    "Gemini está interpretando las temporalidades...";
+
+  try{
+
+    await askGemini(
+
+      "Actúa como analista técnico educativo. "+
+      "Responde en español, sin Markdown. "+
+
+      "Analiza conjuntamente estas cinco "+
+      "temporalidades: "+
+
+      JSON.stringify(multiData)+
+
+      ". Explica los siguientes apartados: "+
+
+      "1. Tendencia general del mercado. "+
+      "2. Tendencia de cada temporalidad. "+
+      "3. Coincidencias y contradicciones. "+
+      "4. Interpretación de RSI, EMA y MACD. "+
+      "5. Volatilidad según ATR. "+
+      "6. Escenarios hipotéticos alcista y bajista. "+
+      "7. Condiciones necesarias de confirmación. "+
+      "8. Riesgos y conclusión técnica. "+
+
+      "Utiliza únicamente los datos proporcionados. "+
+      "Ten en cuenta la fecha de cada vela. "+
+      "No inventes precios ni probabilidades. "+
+      "No presentes señales como garantizadas. "+
+      "Indica cuándo los datos son insuficientes."
+
+    );
+
+    status.textContent =
+      "Análisis multitemporal completado. "+
+      "Consulta el panel Analista Gemini.";
+
+    el("answer").scrollIntoView({
+      behavior:"smooth",
+      block:"start"
+    });
+
+  }catch(error){
+
+    status.textContent =
+      "Error: "+error.message;
+
+  }finally{
+
+    busy(false);
+
+    el("multiButton").disabled = false;
+    el("multiAI").disabled = false;
+  }
 }
  
 </script>
