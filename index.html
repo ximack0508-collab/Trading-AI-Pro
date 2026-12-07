@@ -205,7 +205,42 @@ Actualizar indicadores cada 60 segundos
 
 </div>
 </div>
+<div class="card">
 
+<h2>📊 Análisis multitemporal</h2>
+
+<p class="note">
+Comparación de tendencias en cinco temporalidades.
+</p>
+
+<button id="multiButton"
+onclick="analyzeMultiTimeframe()">
+📊 Analizar temporalidades
+</button>
+
+<p id="multiStatus">
+Esperando análisis.
+</p>
+
+<div id="multiResults">
+Todavía no hay datos.
+</div>
+
+<div id="multiSummary"
+style="background:#0b1220;
+padding:15px;
+border-radius:12px;
+margin-top:15px">
+Evaluación global pendiente.
+</div>
+
+<button id="multiAI"
+onclick="analyzeMultiAI()"
+style="background:#2563eb;color:white">
+🤖 Interpretar con Gemini
+</button>
+
+</div>
 <div class="card">
 <h2>🎯 Evaluación técnica</h2>
 <h3 id="evaluation" class="yellow">
@@ -1564,6 +1599,54 @@ function stopRadar(){
     "radarStatus"
   ).style.color = "#fbbf24";
 }
+
+const multiIntervals = [
+  {code:"5m",label:"5 minutos"},
+  {code:"15m",label:"15 minutos"},
+  {code:"1h",label:"1 hora"},
+  {code:"4h",label:"4 horas"},
+  {code:"1d",label:"1 día"}
+];
+
+let multiData = [];
+
+async function getMultiCandles(symbol,interval){
+
+  const url =
+    "https://data-api.binance.vision/api/v3/klines"+
+    "?symbol="+encodeURIComponent(symbol)+
+    "&interval="+encodeURIComponent(interval)+
+    "&limit=250";
+
+  const response = await fetch(url,{
+    signal:AbortSignal.timeout(15000)
+  });
+
+  if(!response.ok){
+    throw new Error(
+      "Binance HTTP "+response.status
+    );
+  }
+
+  const raw = await response.json();
+
+  if(!Array.isArray(raw)){
+    throw new Error("Datos no válidos.");
+  }
+
+  const candles = raw.filter(
+    c => Number(c[6]) < Date.now()
+  );
+
+  if(candles.length < 100){
+    throw new Error(
+      "No hay suficientes velas."
+    );
+  }
+
+  return candles;
+}
+ 
 </script>
 </body>
 </html>
