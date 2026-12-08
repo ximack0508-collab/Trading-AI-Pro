@@ -464,6 +464,138 @@ Interpretación pendiente.
 </div>
 
 <div class="card">
+
+<h2>🧱 Soportes y resistencias avanzados</h2>
+
+<p class="note">
+Detección automática de zonas de precio,
+fortaleza, rupturas y retesteos.
+</p>
+
+<button id="zonesButton"
+onclick="analyzePriceZones()">
+🔍 Detectar zonas
+</button>
+
+<p id="zonesStatus">
+Esperando análisis.
+</p>
+
+<div id="zonesChart"
+style="background:#0b1220;
+padding:12px;
+margin-bottom:15px;
+border-radius:12px;
+min-height:180px;
+overflow:hidden;">
+
+Gráfico pendiente de análisis.
+
+</div>
+
+<div class="grid">
+
+<div class="metric">
+<span>Soporte más cercano</span>
+<strong id="zoneSupport">--</strong>
+</div>
+
+<div class="metric">
+<span>Resistencia más cercana</span>
+<strong id="zoneResistance">--</strong>
+</div>
+
+<div class="metric">
+<span>Fortaleza del soporte</span>
+<strong id="zoneSupportStrength">--</strong>
+</div>
+
+<div class="metric">
+<span>Fortaleza de resistencia</span>
+<strong id="zoneResistanceStrength">--</strong>
+</div>
+
+<div class="metric">
+<span>Zonas detectadas</span>
+<strong id="zonesCount">--</strong>
+</div>
+
+<div class="metric">
+<span>Situación del precio</span>
+<strong id="zonesPosition">--</strong>
+</div>
+
+<div class="metric">
+<span>Última ruptura</span>
+<strong id="zonesBreakout">--</strong>
+</div>
+
+<div class="metric">
+<span>Último retesteo</span>
+<strong id="zonesRetest">--</strong>
+</div>
+
+<div class="metric">
+<span>Cambio de polaridad</span>
+<strong id="zonesPolarity">--</strong>
+</div>
+
+<div class="metric">
+<span>Confluencia chartista</span>
+<strong id="zonesConfluence">--</strong>
+</div>
+
+</div>
+
+<h3 class="red">
+🔴 Resistencias detectadas
+</h3>
+
+<div id="resistanceZones">
+Todavía no hay resistencias analizadas.
+</div>
+
+<h3 class="green">
+🟢 Soportes detectados
+</h3>
+
+<div id="supportZones">
+Todavía no hay soportes analizados.
+</div>
+
+<h3>
+📍 Zonas activas
+</h3>
+
+<div id="activeZones">
+Todavía no hay zonas activas analizadas.
+</div>
+
+<h3>
+📊 Interpretación técnica
+</h3>
+
+<div id="zonesConclusion"
+style="background:#0b1220;
+padding:15px;
+margin-top:15px;
+border-radius:12px;">
+
+Interpretación pendiente.
+
+</div>
+
+<button id="zonesAI"
+onclick="analyzeZonesAI()"
+style="margin-top:15px;">
+
+🤖 Analizar zonas con IA
+
+</button>
+
+</div>
+
+<div class="card">
 <h2 class="green">🟢 Escenario alcista</h2>
 <p class="note">
 Hipótesis de ruptura de resistencia.
@@ -5816,6 +5948,4044 @@ async function analyzeChartPatterns(){
     }
 
   }
+
+}
+
+function detectPriceLevels(candles){
+
+  if(!Array.isArray(candles) ||
+     candles.length < 100){
+
+    throw new Error(
+      "No hay suficientes velas."
+    );
+
+  }
+
+  // Validar velas cerradas
+
+  for(const candle of candles){
+
+    const shape =
+      calculateCandleShape(candle);
+
+    if(!shape ||
+       shape.timestamp >= Date.now()){
+
+      throw new Error(
+        "Datos de velas no válidos."
+      );
+
+    }
+
+  }
+
+  const lastIndex =
+    candles.length-1;
+
+  const price = Number(
+    candles[lastIndex][4]
+  );
+
+  if(!Number.isFinite(price) ||
+     price <= 0){
+
+    throw new Error(
+      "Precio no válido."
+    );
+
+  }
+
+  // Reutilizar el motor de pivotes
+
+  const pivots =
+    detectChartPivots(candles,3);
+
+  const levels = [];
+
+  function addLevel(pivot,type){
+
+    if(!Number.isFinite(pivot.price) ||
+       pivot.price <= 0){
+
+      return;
+
+    }
+
+    const age =
+      lastIndex-pivot.index;
+
+    const distance =
+      Math.abs(pivot.price-price);
+
+    const distancePercent =
+      distance/price*100;
+
+    levels.push({
+
+      price: pivot.price,
+
+      index: pivot.index,
+
+      timestamp: pivot.timestamp,
+
+      type,
+
+      age,
+
+      distance,
+
+      distancePercent,
+
+      confirmedIndex:
+        pivot.index+3
+
+    });
+
+  }
+
+  // Maximos relevantes
+
+  for(const pivot of pivots.highs){
+
+    addLevel(pivot,"high");
+
+  }
+
+  // Minimos relevantes
+
+  for(const pivot of pivots.lows){
+
+    addLevel(pivot,"low");
+
+  }
+
+  // Ordenar niveles por precio
+
+  levels.sort(
+    (a,b) => a.price-b.price
+  );
+
+  return {
+
+    price,
+
+    levels,
+
+    totalLevels: levels.length,
+
+    totalHighs: pivots.highs.length,
+
+    totalLows: pivots.lows.length,
+
+    timestamp: Number(
+      candles[lastIndex][6]
+    )
+
+  };
+
+}
+
+function calculateZonesATR(candles,period=14){
+
+  if(!Number.isInteger(period) ||
+     period < 1 ||
+     !Array.isArray(candles) ||
+     candles.length < period+1){
+
+    throw new Error(
+      "Datos insuficientes para ATR."
+    );
+
+  }
+
+  const ranges = [];
+
+  for(let i=1;i<candles.length;i++){
+
+    const high = Number(
+      candles[i][2]
+    );
+
+    const low = Number(
+      candles[i][3]
+    );
+
+    const previousClose = Number(
+      candles[i-1][4]
+    );
+
+    const range = Math.max(
+
+      high-low,
+
+      Math.abs(high-previousClose),
+
+      Math.abs(low-previousClose)
+
+    );
+
+    if(!Number.isFinite(range) ||
+       range < 0){
+
+      throw new Error(
+        "Rango de precio no válido."
+      );
+
+    }
+
+    ranges.push(range);
+
+  }
+
+  let atr = ranges
+    .slice(0,period)
+    .reduce((a,b) => a+b,0)/period;
+
+  for(let i=period;i<ranges.length;i++){
+
+    atr =
+
+      (atr*(period-1)+ranges[i])
+      /period;
+
+  }
+
+  if(!Number.isFinite(atr) ||
+     atr <= 0){
+
+    throw new Error(
+      "ATR no válido."
+    );
+
+  }
+
+  return atr;
+
+}
+
+function groupPriceZones(candles,levelData){
+
+  const atr =
+    calculateZonesATR(candles,14);
+
+  const price = levelData.price;
+
+  if(!Number.isFinite(price) ||
+     price <= 0 ||
+     !Array.isArray(levelData.levels)){
+
+    throw new Error(
+      "Niveles de precio no válidos."
+    );
+
+  }
+
+  // Distancia maxima de agrupacion
+
+  const tolerance = Math.max(
+
+    atr*0.50,
+
+    price*0.001
+
+  );
+
+  const groups = [];
+
+  const levels = [...levelData.levels]
+
+    .sort((a,b) => a.price-b.price);
+
+  for(const level of levels){
+
+    let group =
+      groups[groups.length-1];
+
+    if(!group ||
+
+       level.price-group.minimum >
+       tolerance){
+
+      group = {
+
+        minimum: level.price,
+
+        maximum: level.price,
+
+        members: []
+
+      };
+
+      groups.push(group);
+
+    }
+
+    group.members.push(level);
+
+    group.maximum = Math.max(
+
+      group.maximum,
+      level.price
+
+    );
+
+  }
+
+  const zones = groups.map(
+    (group,index) => {
+
+      const members = group.members;
+
+      const center = members.reduce(
+
+        (sum,p) => sum+p.price,0
+
+      )/members.length;
+
+      const padding =
+        tolerance*0.25;
+
+      const lower = Math.max(
+
+        Number.MIN_VALUE,
+
+        group.minimum-padding
+
+      );
+
+      const upper =
+        group.maximum+padding;
+
+      const highs = members.filter(
+
+        p => p.type === "high"
+
+      ).length;
+
+      const lows = members.filter(
+
+        p => p.type === "low"
+
+      ).length;
+
+      const firstIndex = Math.min(
+
+        ...members.map(p => p.index)
+
+      );
+
+      const lastIndex = Math.max(
+
+        ...members.map(p => p.index)
+
+      );
+
+      const confirmedIndex = Math.max(
+
+        ...members.map(
+          p => p.confirmedIndex
+        )
+
+      );
+
+      const distance =
+
+        price < lower ?
+        lower-price :
+
+        price > upper ?
+        price-upper : 0;
+
+      return {
+
+        id: "zone-"+index,
+
+        center,
+
+        lower,
+
+        upper,
+
+        width: upper-lower,
+
+        members,
+
+        highs,
+
+        lows,
+
+        pivotCount: members.length,
+
+        firstIndex,
+
+        lastIndex,
+
+        confirmedIndex,
+
+        age:
+          candles.length-1-lastIndex,
+
+        distance,
+
+        distancePercent:
+          distance/price*100
+
+      };
+
+    }
+  );
+
+  return {
+
+    price,
+
+    atr,
+
+    tolerance,
+
+    zones,
+
+    totalZones: zones.length,
+
+    timestamp: levelData.timestamp
+
+  };
+
+}
+
+function detectZoneContacts(candles,zone){
+
+  const contacts = [];
+
+  let currentContact = null;
+
+  let outsideCandles = 0;
+
+  const minimumSeparation = 3;
+
+  for(let i=zone.firstIndex;
+      i<candles.length;
+      i++){
+
+    const high = Number(
+      candles[i][2]
+    );
+
+    const low = Number(
+      candles[i][3]
+    );
+
+    const close = Number(
+      candles[i][4]
+    );
+
+    const timestamp = Number(
+      candles[i][6]
+    );
+
+    if(![
+      high,low,close,timestamp
+    ].every(Number.isFinite)){
+
+      throw new Error(
+        "Datos de contacto no válidos."
+      );
+
+    }
+
+    const touches =
+
+      high >= zone.lower &&
+      low <= zone.upper;
+
+    if(touches){
+
+      if(!currentContact ||
+         outsideCandles >=
+         minimumSeparation){
+
+        currentContact = {
+
+          index: i,
+
+          lastIndex: i,
+
+          timestamp,
+
+          lastTimestamp: timestamp,
+
+          candles: 1,
+
+          close
+
+        };
+
+        contacts.push(
+          currentContact
+        );
+
+      }else{
+
+        currentContact.lastIndex = i;
+
+        currentContact.lastTimestamp =
+          timestamp;
+
+        currentContact.candles++;
+
+        currentContact.close = close;
+
+      }
+
+      outsideCandles = 0;
+
+    }else{
+
+      outsideCandles++;
+
+    }
+
+  }
+
+  return contacts;
+
+}
+
+function calculateZoneStrength(
+  candles,zone
+){
+
+  const contacts =
+    detectZoneContacts(
+      candles,zone
+    );
+
+  const contactCount =
+    contacts.length;
+
+  const lastContact =
+
+    contactCount > 0 ?
+
+    contacts[contactCount-1] :
+
+    null;
+
+  const lastIndex =
+    candles.length-1;
+
+  const contactAge =
+
+    lastContact ?
+
+    lastIndex-lastContact.lastIndex :
+
+    candles.length;
+
+  // Puntuacion por contactos
+
+  const contactScore = Math.min(
+
+    50,
+
+    contactCount*10
+
+  );
+
+  // Puntuacion por pivotes
+
+  const pivotScore = Math.min(
+
+    30,
+
+    zone.pivotCount*6
+
+  );
+
+  // Puntuacion por antiguedad
+
+  let recencyScore = 0;
+
+  if(lastContact){
+
+    if(contactAge <= 10){
+
+      recencyScore = 20;
+
+    }else if(contactAge <= 30){
+
+      recencyScore = 15;
+
+    }else if(contactAge <= 60){
+
+      recencyScore = 10;
+
+    }else if(contactAge <= 100){
+
+      recencyScore = 5;
+
+    }
+
+  }
+
+  const strengthScore = Math.min(
+
+    100,
+
+    contactScore+
+    pivotScore+
+    recencyScore
+
+  );
+
+  let strength = "Débil";
+  let strengthColor = "red";
+
+  if(strengthScore >= 80){
+
+    strength = "Muy alta";
+    strengthColor = "green";
+
+  }else if(strengthScore >= 60){
+
+    strength = "Alta";
+    strengthColor = "green";
+
+  }else if(strengthScore >= 40){
+
+    strength = "Moderada";
+    strengthColor = "yellow";
+
+  }
+
+  return {
+
+    ...zone,
+
+    contacts,
+
+    contactCount,
+
+    lastContact,
+
+    contactAge,
+
+    contactScore,
+
+    pivotScore,
+
+    recencyScore,
+
+    strengthScore,
+
+    strength,
+
+    strengthColor
+
+  };
+
+}
+
+function evaluateAllZoneStrengths(
+  candles,zoneData
+){
+
+  const zones = zoneData.zones.map(
+
+    zone => calculateZoneStrength(
+      candles,zone
+    )
+
+  );
+
+  return {
+
+    ...zoneData,
+
+    zones,
+
+    totalZones: zones.length
+
+  };
+
+}
+
+function classifyPriceZones(zoneData){
+
+  const price = zoneData.price;
+
+  if(!Number.isFinite(price) ||
+     price <= 0 ||
+     !Array.isArray(zoneData.zones)){
+
+    throw new Error(
+      "Datos de zonas no válidos."
+    );
+
+  }
+
+  const supports = [];
+  const resistances = [];
+  const activeZones = [];
+  const zones = [];
+
+  for(const zone of zoneData.zones){
+
+    if(!Number.isFinite(zone.lower) ||
+       !Number.isFinite(zone.upper) ||
+       zone.lower <= 0 ||
+       zone.upper < zone.lower){
+
+      throw new Error(
+        "Límites de zona no válidos."
+      );
+
+    }
+
+    let type = "";
+    let color = "";
+    let distance = 0;
+
+    // Zona situada bajo el precio
+
+    if(price > zone.upper){
+
+      type = "Soporte";
+      color = "green";
+
+      distance =
+        price-zone.upper;
+
+    }
+
+    // Zona situada sobre el precio
+
+    else if(price < zone.lower){
+
+      type = "Resistencia";
+      color = "red";
+
+      distance =
+        zone.lower-price;
+
+    }
+
+    // Precio dentro de la zona
+
+    else{
+
+      type = "Zona activa";
+      color = "yellow";
+
+      distance = 0;
+
+    }
+
+    const classified = {
+
+      ...zone,
+
+      type,
+      color,
+      distance,
+
+      distancePercent:
+        distance/price*100
+
+    };
+
+    zones.push(classified);
+
+    if(type === "Soporte"){
+
+      supports.push(classified);
+
+    }else if(type === "Resistencia"){
+
+      resistances.push(classified);
+
+    }else{
+
+      activeZones.push(classified);
+
+    }
+
+  }
+
+  // Ordenar por cercania al precio
+
+  function sortByDistance(a,b){
+
+    return a.distance-b.distance ||
+
+      b.strengthScore-a.strengthScore;
+
+  }
+
+  supports.sort(sortByDistance);
+
+  resistances.sort(sortByDistance);
+
+  activeZones.sort(
+
+    (a,b) =>
+
+      b.strengthScore-a.strengthScore
+
+  );
+
+  // Asignar etiquetas
+
+  supports.forEach((zone,index) => {
+
+    zone.label = "S"+(index+1);
+
+  });
+
+  resistances.forEach((zone,index) => {
+
+    zone.label = "R"+(index+1);
+
+  });
+
+  activeZones.forEach((zone,index) => {
+
+    zone.label = "Z"+(index+1);
+
+  });
+
+  return {
+
+    ...zoneData,
+
+    zones,
+
+    supports,
+
+    resistances,
+
+    activeZones,
+
+    totalSupports: supports.length,
+
+    totalResistances:
+      resistances.length,
+
+    totalActiveZones:
+      activeZones.length,
+
+    totalZones: zones.length
+
+  };
+
+}
+
+function evaluateZonePosition(zoneData){
+
+  const price = zoneData.price;
+
+  const nearestSupport =
+    zoneData.supports[0] || null;
+
+  const nearestResistance =
+    zoneData.resistances[0] || null;
+
+  const activeZone =
+    zoneData.activeZones[0] || null;
+
+  function strongest(list){
+
+    if(!list.length){
+      return null;
+    }
+
+    return [...list].sort(
+
+      (a,b) =>
+
+        b.strengthScore-a.strengthScore ||
+
+        a.distance-b.distance
+
+    )[0];
+
+  }
+
+  const strongestSupport =
+    strongest(zoneData.supports);
+
+  const strongestResistance =
+    strongest(zoneData.resistances);
+
+  let position = "Sin zonas detectadas";
+  let positionColor = "neutral";
+
+  let rangePosition = null;
+
+  let rangeWidth = null;
+
+  if(activeZone){
+
+    position = "Dentro de zona activa";
+
+    positionColor = "yellow";
+
+  }
+
+  else if(nearestSupport &&
+          nearestResistance){
+
+    const lower =
+      nearestSupport.upper;
+
+    const upper =
+      nearestResistance.lower;
+
+    rangeWidth = upper-lower;
+
+    if(rangeWidth > 0){
+
+      rangePosition =
+
+        (price-lower) /
+        rangeWidth*100;
+
+      if(rangePosition <= 25){
+
+        position =
+          "Cerca del soporte";
+
+        positionColor = "green";
+
+      }else if(rangePosition >= 75){
+
+        position =
+          "Cerca de la resistencia";
+
+        positionColor = "red";
+
+      }else{
+
+        position =
+          "Entre soporte y resistencia";
+
+        positionColor = "yellow";
+
+      }
+
+    }
+
+  }
+
+  else if(nearestSupport){
+
+    position =
+      "Por encima de los soportes";
+
+    positionColor = "neutral";
+
+  }
+
+  else if(nearestResistance){
+
+    position =
+      "Por debajo de las resistencias";
+
+    positionColor = "neutral";
+
+  }
+
+  return {
+
+    ...zoneData,
+
+    nearestSupport,
+
+    nearestResistance,
+
+    strongestSupport,
+
+    strongestResistance,
+
+    activeZone,
+
+    position,
+
+    positionColor,
+
+    rangePosition,
+
+    rangeWidth
+
+  };
+
+}
+
+function calculateZoneBreakoutMargin(
+  zone,atr
+){
+
+  if(!Number.isFinite(atr) ||
+     atr <= 0 ||
+     !Number.isFinite(zone.center) ||
+     zone.center <= 0){
+
+    throw new Error(
+      "Datos de ruptura no válidos."
+    );
+
+  }
+
+  return Math.max(
+
+    atr*0.15,
+
+    zone.center*0.0005
+
+  );
+
+}
+
+function detectZoneBreakouts(
+  candles,zone,atr
+){
+
+  const events = [];
+
+  const margin =
+    calculateZoneBreakoutMargin(
+      zone,atr
+    );
+
+  const upperLimit =
+    zone.upper+margin;
+
+  const lowerLimit =
+    zone.lower-margin;
+
+  let pending = null;
+
+  let previousSide = null;
+
+  function getSide(close){
+
+    if(close > upperLimit){
+      return "above";
+    }
+
+    if(close < lowerLimit){
+      return "below";
+    }
+
+    return "inside";
+
+  }
+
+  // Analizar despues de confirmar
+  // todos los pivotes de la zona
+
+  const start = Math.max(
+
+    1,
+
+    zone.confirmedIndex+1
+
+  );
+
+  for(let i=start;
+      i<candles.length;
+      i++){
+
+    const close = Number(
+      candles[i][4]
+    );
+
+    const timestamp = Number(
+      candles[i][6]
+    );
+
+    const previousClose = Number(
+      candles[i-1][4]
+    );
+
+    if(![
+      close,
+      timestamp,
+      previousClose
+    ].every(Number.isFinite)){
+
+      throw new Error(
+        "Datos de ruptura incorrectos."
+      );
+
+    }
+
+    const side = getSide(close);
+
+    if(previousSide === null){
+
+      previousSide =
+        getSide(previousClose);
+
+    }
+
+    // Evaluar ruptura pendiente
+
+    if(pending){
+
+      if(side === pending.side){
+
+        pending.confirmations++;
+
+        if(pending.confirmations >= 2){
+
+          events.push({
+
+            type: "Ruptura confirmada",
+
+            direction:
+              pending.direction,
+
+            color:
+              pending.color,
+
+            index: i,
+
+            startIndex:
+              pending.index,
+
+            timestamp,
+
+            price: close,
+
+            level:
+              pending.level,
+
+            confirmations:
+              pending.confirmations
+
+          });
+
+          pending = null;
+
+        }
+
+      }else{
+
+        events.push({
+
+          type: "Posible falsa ruptura",
+
+          direction:
+            pending.direction,
+
+          color: "yellow",
+
+          index: i,
+
+          startIndex:
+            pending.index,
+
+          timestamp,
+
+          price: close,
+
+          level:
+            pending.level,
+
+          confirmations:
+            pending.confirmations
+
+        });
+
+        pending = null;
+
+      }
+
+    }
+
+    // Nueva ruptura alcista
+
+    if(!pending &&
+       side === "above" &&
+       previousSide !== "above"){
+
+      pending = {
+
+        side: "above",
+
+        direction: "Alcista",
+
+        color: "green",
+
+        index: i,
+
+        timestamp,
+
+        price: close,
+
+        level: zone.upper,
+
+        confirmations: 1
+
+      };
+
+    }
+
+    // Nueva ruptura bajista
+
+    else if(!pending &&
+            side === "below" &&
+            previousSide !== "below"){
+
+      pending = {
+
+        side: "below",
+
+        direction: "Bajista",
+
+        color: "red",
+
+        index: i,
+
+        timestamp,
+
+        price: close,
+
+        level: zone.lower,
+
+        confirmations: 1
+
+      };
+
+    }
+
+    previousSide = side;
+
+  }
+
+  const latestEvent =
+
+    events.length ?
+
+    events[events.length-1] :
+
+    null;
+
+  return {
+
+    ...zone,
+
+    breakoutMargin: margin,
+
+    upperBreakoutLimit:
+      upperLimit,
+
+    lowerBreakoutLimit:
+      lowerLimit,
+
+    breakoutEvents: events,
+
+    latestBreakoutEvent:
+      latestEvent,
+
+    pendingBreakout:
+      pending,
+
+    breakoutState:
+
+      pending ?
+
+      "Ruptura por confirmar" :
+
+      latestEvent ?
+
+      latestEvent.type :
+
+      "Sin ruptura detectada"
+
+  };
+
+}
+
+function evaluateAllZoneBreakouts(
+  candles,zoneData
+){
+
+  const zones = zoneData.zones.map(
+
+    zone => detectZoneBreakouts(
+
+      candles,
+
+      zone,
+
+      zoneData.atr
+
+    )
+
+  );
+
+  const events = [];
+
+  for(const zone of zones){
+
+    for(const event of zone.breakoutEvents){
+
+      events.push({
+
+        ...event,
+
+        zoneId: zone.id,
+
+        zoneCenter: zone.center,
+
+        zoneLower: zone.lower,
+
+        zoneUpper: zone.upper
+
+      });
+
+    }
+
+  }
+
+  // Ordenar de mas reciente
+  // a mas antiguo
+
+  events.sort(
+
+    (a,b) => b.index-a.index
+
+  );
+
+  const pendingBreakouts = zones
+
+    .filter(zone => zone.pendingBreakout)
+
+    .map(zone => ({
+
+      ...zone.pendingBreakout,
+
+      zoneId: zone.id,
+
+      zoneCenter: zone.center
+
+    }));
+
+  const latestBreakout =
+
+    events.find(event =>
+
+      event.type ===
+      "Ruptura confirmada"
+
+    ) || null;
+
+  const latestFalseBreakout =
+
+    events.find(event =>
+
+      event.type ===
+      "Posible falsa ruptura"
+
+    ) || null;
+
+  const classified =
+    classifyPriceZones({
+
+      ...zoneData,
+
+      zones
+
+    });
+
+  return evaluateZonePosition({
+
+    ...classified,
+
+    breakoutEvents: events,
+
+    pendingBreakouts,
+
+    latestBreakout,
+
+    latestFalseBreakout,
+
+    latestBreakoutEvent:
+      events[0] || null
+
+  });
+
+}
+
+function detectZoneRetests(candles,zone){
+
+  const retests = [];
+
+  const maximumWait = 30;
+
+  const confirmationWait = 5;
+
+  const breakouts = zone.breakoutEvents
+
+    .filter(event =>
+
+      event.type ===
+      "Ruptura confirmada"
+
+    );
+
+  const margin = zone.breakoutMargin;
+
+  const lastIndex =
+    candles.length-1;
+
+  for(let b=0;b<breakouts.length;b++){
+
+    const breakout = breakouts[b];
+
+    const bullish =
+
+      breakout.direction === "Alcista";
+
+    const nextBreakout =
+      breakouts[b+1];
+
+    const endIndex = Math.min(
+
+      lastIndex,
+
+      breakout.index+maximumWait,
+
+      nextBreakout ?
+
+      nextBreakout.startIndex-1 :
+
+      lastIndex
+
+    );
+
+    let touchIndex = null;
+
+    let result = null;
+
+    for(let i=breakout.index+1;
+        i<=endIndex;
+        i++){
+
+      const high = Number(
+        candles[i][2]
+      );
+
+      const low = Number(
+        candles[i][3]
+      );
+
+      const close = Number(
+        candles[i][4]
+      );
+
+      const timestamp = Number(
+        candles[i][6]
+      );
+
+      const touches =
+
+        high >= zone.lower &&
+
+        low <= zone.upper;
+
+      const invalidated =
+
+        bullish ?
+
+        close < zone.lower-margin :
+
+        close > zone.upper+margin;
+
+      if(touchIndex === null &&
+         touches){
+
+        touchIndex = i;
+
+      }
+
+      // Ruptura invalidada antes
+      // de encontrar un retesteo
+
+      if(touchIndex === null &&
+         invalidated){
+
+        break;
+
+      }
+
+      if(touchIndex === null){
+
+        continue;
+
+      }
+
+      // Retesteo fallido
+
+      if(invalidated){
+
+        result = {
+
+          type: "Retesteo fallido",
+
+          direction:
+            breakout.direction,
+
+          color: "red",
+
+          index: i,
+
+          timestamp,
+
+          price: close,
+
+          touchIndex,
+
+          breakoutIndex:
+            breakout.index,
+
+          polarityConfirmed: false
+
+        };
+
+        break;
+
+      }
+
+      // Confirmar rechazo posterior
+
+      const confirmed =
+
+        i > touchIndex &&
+
+        (bullish ?
+
+          close > zone.upper+margin :
+
+          close < zone.lower-margin);
+
+      if(confirmed){
+
+        result = {
+
+          type: "Retesteo confirmado",
+
+          direction:
+            breakout.direction,
+
+          color:
+            bullish ? "green" : "red",
+
+          index: i,
+
+          timestamp,
+
+          price: close,
+
+          touchIndex,
+
+          breakoutIndex:
+            breakout.index,
+
+          polarityConfirmed: true
+
+        };
+
+        break;
+
+      }
+
+      if(i-touchIndex >=
+         confirmationWait){
+
+        result = {
+
+          type: "Retesteo sin confirmar",
+
+          direction:
+            breakout.direction,
+
+          color: "yellow",
+
+          index: i,
+
+          timestamp,
+
+          price: close,
+
+          touchIndex,
+
+          breakoutIndex:
+            breakout.index,
+
+          polarityConfirmed: false
+
+        };
+
+        break;
+
+      }
+
+    }
+
+    if(!result &&
+       touchIndex !== null){
+
+      const expired =
+
+        endIndex < lastIndex ||
+
+        endIndex >=
+        breakout.index+maximumWait;
+
+      result = {
+
+        type: expired ?
+
+          "Retesteo sin confirmar" :
+
+          "Retesteo pendiente",
+
+        direction:
+          breakout.direction,
+
+        color: "yellow",
+
+        index: endIndex,
+
+        timestamp: Number(
+          candles[endIndex][6]
+        ),
+
+        price: Number(
+          candles[endIndex][4]
+        ),
+
+        touchIndex,
+
+        breakoutIndex:
+          breakout.index,
+
+        polarityConfirmed: false
+
+      };
+
+    }
+
+    if(result){
+
+      retests.push(result);
+
+    }
+
+  }
+
+  return {
+
+    ...zone,
+
+    retestEvents: retests,
+
+    latestRetest:
+
+      retests.length ?
+
+      retests[retests.length-1] :
+
+      null
+
+  };
+
+}
+
+function evaluateZonePolarity(
+  candles,zone
+){
+
+  const retest = [...zone.retestEvents]
+
+    .reverse()
+
+    .find(event =>
+
+      event.polarityConfirmed
+
+    ) || null;
+
+  let polarity =
+    "Sin cambio confirmado";
+
+  let polarityColor = "neutral";
+
+  let polarityActive = false;
+
+  let polarityEvent = null;
+
+  let polarityInvalidatedIndex = null;
+
+  if(retest){
+
+    const bullish =
+
+      retest.direction === "Alcista";
+
+    polarityActive = true;
+
+    polarityEvent = {
+
+      type: bullish ?
+
+        "Resistencia a soporte" :
+
+        "Soporte a resistencia",
+
+      direction:
+        retest.direction,
+
+      index: retest.index,
+
+      timestamp: retest.timestamp,
+
+      price: retest.price
+
+    };
+
+    for(let i=retest.index+1;
+        i<candles.length;
+        i++){
+
+      const close = Number(
+        candles[i][4]
+      );
+
+      const invalidated =
+
+        bullish ?
+
+        close <
+        zone.lower-zone.breakoutMargin :
+
+        close >
+        zone.upper+zone.breakoutMargin;
+
+      if(invalidated){
+
+        polarityActive = false;
+
+        polarityInvalidatedIndex = i;
+
+        break;
+
+      }
+
+    }
+
+    if(polarityActive){
+
+      polarity = polarityEvent.type;
+
+      polarityColor =
+
+        bullish ? "green" : "red";
+
+    }else{
+
+      polarity = "Cambio invalidado";
+
+      polarityColor = "yellow";
+
+    }
+
+  }
+
+  return {
+
+    ...zone,
+
+    polarity,
+
+    polarityColor,
+
+    polarityActive,
+
+    polarityEvent,
+
+    polarityInvalidatedIndex
+
+  };
+
+}
+
+function evaluateAllZoneRetests(
+  candles,zoneData
+){
+
+  const zones = zoneData.zones.map(
+
+    zone => evaluateZonePolarity(
+
+      candles,
+
+      detectZoneRetests(
+        candles,zone
+      )
+
+    )
+
+  );
+
+  const retestEvents = [];
+
+  const polarityEvents = [];
+
+  for(const zone of zones){
+
+    for(const event of zone.retestEvents){
+
+      retestEvents.push({
+
+        ...event,
+
+        zoneId: zone.id,
+
+        zoneCenter: zone.center,
+
+        zoneLower: zone.lower,
+
+        zoneUpper: zone.upper
+
+      });
+
+    }
+
+    if(zone.polarityEvent){
+
+      polarityEvents.push({
+
+        ...zone.polarityEvent,
+
+        zoneId: zone.id,
+
+        zoneCenter: zone.center,
+
+        active: zone.polarityActive,
+
+        invalidatedIndex:
+          zone.polarityInvalidatedIndex
+
+      });
+
+    }
+
+  }
+
+  retestEvents.sort(
+
+    (a,b) => b.index-a.index
+
+  );
+
+  polarityEvents.sort(
+
+    (a,b) => b.index-a.index
+
+  );
+
+  const latestRetest =
+
+    retestEvents[0] || null;
+
+  const latestConfirmedRetest =
+
+    retestEvents.find(event =>
+
+      event.type ===
+      "Retesteo confirmado"
+
+    ) || null;
+
+  const activePolarities =
+
+    polarityEvents.filter(
+
+      event => event.active
+
+    );
+
+  const latestPolarity =
+
+    polarityEvents[0] || null;
+
+  const latestActivePolarity =
+
+    activePolarities[0] || null;
+
+  const classified =
+    classifyPriceZones({
+
+      ...zoneData,
+
+      zones
+
+    });
+
+  return evaluateZonePosition({
+
+    ...classified,
+
+    retestEvents,
+
+    latestRetest,
+
+    latestConfirmedRetest,
+
+    polarityEvents,
+
+    activePolarities,
+
+    latestPolarity,
+
+    latestActivePolarity
+
+  });
+
+}
+
+function getChartConfluenceLevels(
+  pattern,lastIndex
+){
+
+  const levels = [];
+
+  function addLevel(price,type){
+
+    if(!Number.isFinite(price) ||
+       price <= 0){
+
+      return;
+
+    }
+
+    levels.push({
+
+      price,
+
+      type
+
+    });
+
+  }
+
+  // Pivotes de la figura
+
+  if(Array.isArray(pattern.points)){
+
+    for(const point of pattern.points){
+
+      addLevel(
+
+        point.price,
+
+        point.type === "high" ?
+
+        "Máximo chartista" :
+
+        "Mínimo chartista"
+
+      );
+
+    }
+
+  }
+
+  // Limites actuales de la figura
+
+  const boundaries =
+    getFigureLevels(
+      pattern,lastIndex
+    );
+
+  addLevel(
+
+    boundaries.upper,
+
+    "Límite superior"
+
+  );
+
+  addLevel(
+
+    boundaries.lower,
+
+    "Límite inferior"
+
+  );
+
+  addLevel(
+
+    boundaries.neckline,
+
+    "Línea clavicular"
+
+  );
+
+  // Nivel de ruptura confirmado
+
+  if(pattern.state ===
+     "Ruptura detectada"){
+
+    addLevel(
+
+      pattern.breakoutLevel,
+
+      "Nivel de ruptura"
+
+    );
+
+  }
+
+  return levels;
+
+}
+
+function detectZoneConfluences(
+  zone,patterns,atr,lastIndex
+){
+
+  const confluences = [];
+
+  const tolerance = Math.max(
+
+    atr*0.15,
+
+    zone.center*0.0005
+
+  );
+
+  for(const pattern of patterns){
+
+    // Descartar figuras invalidadas
+
+    if([
+
+      "Figura invalidada",
+
+      "Figura expirada",
+
+      "Posible falsa ruptura"
+
+    ].includes(pattern.state)){
+
+      continue;
+
+    }
+
+    const levels =
+      getChartConfluenceLevels(
+
+        pattern,
+
+        lastIndex
+
+      );
+
+    const matches = [];
+
+    for(const level of levels){
+
+      const distance =
+
+        level.price < zone.lower ?
+
+        zone.lower-level.price :
+
+        level.price > zone.upper ?
+
+        level.price-zone.upper : 0;
+
+      if(distance <= tolerance){
+
+        matches.push({
+
+          ...level,
+
+          distance,
+
+          insideZone:
+            distance === 0
+
+        });
+
+      }
+
+    }
+
+    if(!matches.length){
+
+      continue;
+
+    }
+
+    const insideZone = matches.some(
+
+      match => match.insideZone
+
+    );
+
+    const direction =
+
+      pattern.state ===
+      "Ruptura detectada" ?
+
+      pattern.breakoutDirection :
+
+      pattern.direction;
+
+    const aligned =
+
+      (zone.type === "Soporte" &&
+       direction === "Alcista") ||
+
+      (zone.type === "Resistencia" &&
+       direction === "Bajista");
+
+    let quality = "Moderada";
+
+    if(insideZone &&
+       pattern.quality === "Alta" &&
+       zone.strengthScore >= 60){
+
+      quality = "Alta";
+
+    }
+
+    else if(!insideZone){
+
+      quality = "Débil";
+
+    }
+
+    confluences.push({
+
+      patternName: pattern.name,
+
+      direction,
+
+      patternState: pattern.state,
+
+      patternQuality:
+        pattern.quality,
+
+      quality,
+
+      aligned,
+
+      matches,
+
+      matchCount: matches.length,
+
+      insideZone,
+
+      zoneId: zone.id,
+
+      zoneLabel: zone.label,
+
+      zoneCenter: zone.center,
+
+      zoneType: zone.type
+
+    });
+
+  }
+
+  function priority(item){
+
+    let score = 0;
+
+    if(item.quality === "Alta"){
+      score += 30;
+    }
+
+    else if(item.quality ===
+            "Moderada"){
+      score += 20;
+    }
+
+    else{
+      score += 10;
+    }
+
+    if(item.aligned){
+      score += 5;
+    }
+
+    return score;
+
+  }
+
+  confluences.sort(
+
+    (a,b) => priority(b)-priority(a)
+
+  );
+
+  return {
+
+    ...zone,
+
+    confluences,
+
+    confluenceCount:
+      confluences.length,
+
+    bestConfluence:
+      confluences[0] || null
+
+  };
+
+}
+
+function evaluateAllZoneConfluences(
+  candles,zoneData,patterns
+){
+
+  if(!Array.isArray(patterns)){
+
+    throw new Error(
+      "Figuras chartistas no válidas."
+    );
+
+  }
+
+  const lastIndex =
+    candles.length-1;
+
+  const zones = zoneData.zones.map(
+
+    zone => detectZoneConfluences(
+
+      zone,
+
+      patterns,
+
+      zoneData.atr,
+
+      lastIndex
+
+    )
+
+  );
+
+  const confluences = [];
+
+  for(const zone of zones){
+
+    for(const item of zone.confluences){
+
+      confluences.push(item);
+
+    }
+
+  }
+
+  function priority(item){
+
+    let score = 0;
+
+    if(item.quality === "Alta"){
+      score += 30;
+    }
+
+    else if(item.quality ===
+            "Moderada"){
+      score += 20;
+    }
+
+    else{
+      score += 10;
+    }
+
+    if(item.aligned){
+      score += 5;
+    }
+
+    return score;
+
+  }
+
+  confluences.sort(
+
+    (a,b) => priority(b)-priority(a)
+
+  );
+
+  const alignedConfluences =
+
+    confluences.filter(
+
+      item => item.aligned
+
+    );
+
+  const highQualityConfluences =
+
+    confluences.filter(
+
+      item => item.quality === "Alta"
+
+    );
+
+  const classified =
+    classifyPriceZones({
+
+      ...zoneData,
+
+      zones
+
+    });
+
+  return evaluateZonePosition({
+
+    ...classified,
+
+    chartPatterns: patterns,
+
+    confluences,
+
+    alignedConfluences,
+
+    highQualityConfluences,
+
+    totalConfluences:
+      confluences.length,
+
+    bestConfluence:
+      confluences[0] || null,
+
+    bestAlignedConfluence:
+      alignedConfluences[0] || null
+
+  });
+
+}
+
+function selectVisiblePriceZones(data){
+
+  const supports =
+    data.supports.slice(0,3);
+
+  const resistances =
+    data.resistances.slice(0,3);
+
+  const active =
+    data.activeZones.slice(0,2);
+
+  return [
+
+    ...supports,
+
+    ...resistances,
+
+    ...active
+
+  ];
+
+}
+
+function drawPriceZones(candles,data){
+
+  const container = el("zonesChart");
+
+  if(!Array.isArray(candles) ||
+     candles.length < 2){
+
+    container.textContent =
+      "No hay datos para el gráfico.";
+
+    return;
+
+  }
+
+  const width = 360;
+  const height = 340;
+
+  const left = 12;
+  const right = 82;
+  const top = 25;
+  const bottom = 35;
+
+  const plotWidth =
+    width-left-right;
+
+  const plotHeight =
+    height-top-bottom;
+
+  const lastIndex =
+    candles.length-1;
+
+  const startIndex =
+    Math.max(0,candles.length-100);
+
+  const visible =
+    candles.slice(startIndex);
+
+  const zones =
+    selectVisiblePriceZones(data);
+
+  const values = [];
+
+  for(const candle of visible){
+
+    values.push(
+
+      Number(candle[2]),
+
+      Number(candle[3])
+
+    );
+
+  }
+
+  for(const zone of zones){
+
+    values.push(
+
+      zone.lower,
+
+      zone.upper
+
+    );
+
+  }
+
+  values.push(data.price);
+
+  const minimum = Math.min(...values);
+  const maximum = Math.max(...values);
+
+  const range = Math.max(
+
+    maximum-minimum,
+
+    data.price*0.001
+
+  );
+
+  const minPrice =
+    minimum-range*0.08;
+
+  const maxPrice =
+    maximum+range*0.08;
+
+  function x(index){
+
+    return left+
+
+      (index-startIndex) /
+
+      Math.max(1,lastIndex-startIndex)
+
+      *plotWidth;
+
+  }
+
+  function y(price){
+
+    return top+
+
+      (maxPrice-price) /
+
+      (maxPrice-minPrice)
+
+      *plotHeight;
+
+  }
+
+  function formatPrice(price){
+
+    return price.toLocaleString(
+
+      "es-ES",
+
+      {
+
+        maximumFractionDigits:2
+
+      }
+
+    );
+
+  }
+
+  let svg = `
+
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 ${width} ${height}"
+      style="width:100%;height:auto;">
+
+    <rect
+      width="${width}"
+      height="${height}"
+      rx="10"
+      fill="#0b1220"/>
+
+  `;
+
+  // Cuadricula de precios
+
+  for(let i=0;i<=5;i++){
+
+    const price =
+
+      maxPrice-
+
+      (maxPrice-minPrice)*i/5;
+
+    const yy = y(price);
+
+    svg += `
+
+      <line
+        x1="${left}"
+        y1="${yy}"
+        x2="${width-right}"
+        y2="${yy}"
+        stroke="#263449"
+        stroke-dasharray="3 4"/>
+
+      <text
+        x="${width-right+5}"
+        y="${yy+4}"
+        fill="#94a3b8"
+        font-size="9">
+
+        ${formatPrice(price)}
+
+      </text>
+
+    `;
+
+  }
+
+  // Dibujar zonas
+
+  for(const zone of zones){
+
+    const color =
+
+      zone.type === "Soporte" ?
+
+      "#22c55e" :
+
+      zone.type === "Resistencia" ?
+
+      "#ef4444" :
+
+      "#eab308";
+
+    const zoneTop = y(zone.upper);
+
+    const zoneBottom = y(zone.lower);
+
+    const zoneHeight = Math.max(
+
+      2,
+
+      zoneBottom-zoneTop
+
+    );
+
+    const zoneStart = x(
+
+      Math.max(
+
+        startIndex,
+
+        zone.confirmedIndex
+
+      )
+
+    );
+
+    const zoneWidth = Math.max(
+
+      0,
+
+      width-right-zoneStart
+
+    );
+
+    svg += `
+
+      <rect
+        x="${zoneStart}"
+        y="${zoneTop}"
+        width="${zoneWidth}"
+        height="${zoneHeight}"
+        fill="${color}"
+        opacity="0.18"/>
+
+      <line
+        x1="${zoneStart}"
+        y1="${y(zone.center)}"
+        x2="${width-right}"
+        y2="${y(zone.center)}"
+        stroke="${color}"
+        stroke-width="1"
+        stroke-dasharray="5 3"/>
+
+      <text
+        x="${zoneStart+3}"
+        y="${zoneTop-4}"
+        font-size="9"
+        fill="${color}">
+
+        ${zone.label}
+
+        ${formatPrice(zone.center)}
+
+      </text>
+
+    `;
+
+  }
+
+  // Linea de precios de cierre
+
+  const points = visible.map(
+
+    (candle,index) =>
+
+      x(startIndex+index)+","+
+
+      y(Number(candle[4]))
+
+  ).join(" ");
+
+  svg += `
+
+    <polyline
+      points="${points}"
+      fill="none"
+      stroke="#38bdf8"
+      stroke-width="2"
+      stroke-linejoin="round"
+      stroke-linecap="round"/>
+
+  `;
+
+  // Precio actual
+
+  svg += `
+
+    <line
+      x1="${left}"
+      y1="${y(data.price)}"
+      x2="${width-right}"
+      y2="${y(data.price)}"
+      stroke="#38bdf8"
+      stroke-dasharray="3 3"
+      opacity="0.7"/>
+
+    <circle
+      cx="${x(lastIndex)}"
+      cy="${y(data.price)}"
+      r="4"
+      fill="#38bdf8"/>
+
+    <rect
+      x="${width-right+2}"
+      y="${y(data.price)-9}"
+      width="78"
+      height="18"
+      rx="4"
+      fill="#075985"/>
+
+    <text
+      x="${width-right+6}"
+      y="${y(data.price)+3}"
+      font-size="10"
+      fill="#ffffff">
+
+      ${formatPrice(data.price)}
+
+    </text>
+
+  `;
+
+  // Rupturas confirmadas
+
+  for(const zone of zones){
+
+    const events =
+      zone.breakoutEvents || [];
+
+    for(const event of events){
+
+      if(event.index < startIndex ||
+         event.index > lastIndex ||
+         event.type !==
+         "Ruptura confirmada"){
+
+        continue;
+
+      }
+
+      svg += `
+
+        <circle
+          cx="${x(event.index)}"
+          cy="${y(event.price)}"
+          r="4"
+          fill="#fbbf24"
+          stroke="#0b1220"
+          stroke-width="1"/>
+
+      `;
+
+    }
+
+  }
+
+  // Retesteos confirmados
+
+  for(const zone of zones){
+
+    const events =
+      zone.retestEvents || [];
+
+    for(const event of events){
+
+      if(event.touchIndex < startIndex ||
+         event.touchIndex > lastIndex ||
+         event.type !==
+         "Retesteo confirmado"){
+
+        continue;
+
+      }
+
+      const candle =
+        candles[event.touchIndex];
+
+      const touchPrice = Math.max(
+
+        zone.lower,
+
+        Number(candle[3])
+
+      );
+
+      svg += `
+
+        <circle
+          cx="${x(event.touchIndex)}"
+          cy="${y(touchPrice)}"
+          r="4"
+          fill="#a78bfa"
+          stroke="#0b1220"
+          stroke-width="1"/>
+
+      `;
+
+    }
+
+  }
+
+  // Fechas del grafico
+
+  function formatDate(candle){
+
+    return new Date(
+
+      Number(candle[6])
+
+    ).toLocaleString(
+
+      "es-ES",
+
+      {
+
+        day:"2-digit",
+
+        month:"2-digit",
+
+        hour:"2-digit",
+
+        minute:"2-digit"
+
+      }
+
+    );
+
+  }
+
+  svg += `
+
+    <text
+      x="${left}"
+      y="${height-12}"
+      fill="#94a3b8"
+      font-size="9">
+
+      ${formatDate(visible[0])}
+
+    </text>
+
+    <text
+      x="${width-right}"
+      y="${height-12}"
+      text-anchor="end"
+      fill="#94a3b8"
+      font-size="9">
+
+      ${formatDate(
+        visible[visible.length-1]
+      )}
+
+    </text>
+
+    </svg>
+
+  `;
+
+  container.innerHTML = svg;
+
+  // Leyenda
+
+  const legend =
+    document.createElement("div");
+
+  legend.style.cssText =
+
+    "display:flex;flex-wrap:wrap;"+
+    "gap:10px;font-size:11px;"+
+    "margin-top:10px;";
+
+  const items = [
+
+    ["#22c55e","■ Soportes"],
+
+    ["#ef4444","■ Resistencias"],
+
+    ["#eab308","■ Zonas activas"],
+
+    ["#38bdf8","━ Precio"],
+
+    ["#fbbf24","● Rupturas"],
+
+    ["#a78bfa","● Retesteos"]
+
+  ];
+
+  for(const item of items){
+
+    const span =
+      document.createElement("span");
+
+    span.style.color = item[0];
+
+    span.textContent = item[1];
+
+    legend.appendChild(span);
+
+  }
+
+  container.appendChild(legend);
+
+}
+
+function calculateAdvancedPriceZones(
+  candles
+){
+
+  // Detectar niveles
+
+  const levels =
+    detectPriceLevels(candles);
+
+  // Agrupar mediante ATR
+
+  const grouped =
+    groupPriceZones(
+      candles,levels
+    );
+
+  // Evaluar fortaleza
+
+  const strengths =
+    evaluateAllZoneStrengths(
+      candles,grouped
+    );
+
+  // Clasificar zonas
+
+  const classified =
+    classifyPriceZones(strengths);
+
+  // Evaluar posicion del precio
+
+  const position =
+    evaluateZonePosition(classified);
+
+  // Detectar rupturas
+
+  const breakouts =
+    evaluateAllZoneBreakouts(
+      candles,position
+    );
+
+  // Detectar retesteos y polaridad
+
+  const retests =
+    evaluateAllZoneRetests(
+      candles,breakouts
+    );
+
+  // Detectar figuras chartistas
+
+  const figures =
+    calculateChartFigures(candles);
+
+  // Evaluar confluencias
+
+  const confluences =
+    evaluateAllZoneConfluences(
+
+      candles,
+
+      retests,
+
+      figures.patterns
+
+    );
+
+  return {
+
+    ...confluences,
+
+    candles,
+
+    totalLevels:
+      levels.totalLevels,
+
+    totalHighs:
+      levels.totalHighs,
+
+    totalLows:
+      levels.totalLows
+
+  };
+
+}
+
+async function getAdvancedPriceZones(
+  symbol,interval
+){
+
+  const candles =
+    await getMultiCandles(
+      symbol,interval
+    );
+
+  const durations = {
+
+    "5m": 300000,
+
+    "15m": 900000,
+
+    "1h": 3600000,
+
+    "4h": 14400000,
+
+    "1d": 86400000
+
+  };
+
+  const duration =
+    durations[interval];
+
+  if(!duration){
+
+    throw new Error(
+      "Temporalidad no compatible."
+    );
+
+  }
+
+  if(!Array.isArray(candles) ||
+     candles.length < 100){
+
+    throw new Error(
+      "No hay suficientes velas."
+    );
+
+  }
+
+  const timestamp = Number(
+
+    candles[candles.length-1][6]
+
+  );
+
+  const age =
+    Date.now()-timestamp;
+
+  // Comprobar actualidad
+
+  if(!Number.isFinite(timestamp) ||
+     age < 0 ||
+     age > duration*2){
+
+    throw new Error(
+      "Los datos no están actualizados."
+    );
+
+  }
+
+  // Comprobar continuidad
+
+  for(let i=1;i<candles.length;i++){
+
+    const current = Number(
+      candles[i][6]
+    );
+
+    const previous = Number(
+      candles[i-1][6]
+    );
+
+    if(current-previous !== duration){
+
+      throw new Error(
+        "Hay velas discontinuas."
+      );
+
+    }
+
+  }
+
+  const data =
+    calculateAdvancedPriceZones(
+      candles
+    );
+
+  return {
+
+    ...data,
+
+    symbol,
+
+    interval,
+
+    timestamp
+
+  };
+
+}
+
+function formatZoneNumber(
+  value,decimals=2
+){
+
+  if(!Number.isFinite(value)){
+
+    return "--";
+
+  }
+
+  return value.toLocaleString(
+
+    "es-ES",
+
+    {
+
+      minimumFractionDigits: decimals,
+
+      maximumFractionDigits: decimals
+
+    }
+
+  );
+
+}
+
+function createPriceZoneCard(zone){
+
+  const card =
+    document.createElement("div");
+
+  card.style.cssText =
+
+    "background:#0b1220;"+
+    "padding:14px;"+
+    "border-radius:12px;"+
+    "margin-bottom:10px;"+
+    "overflow-wrap:anywhere;";
+
+  const color =
+
+    zone.type === "Soporte" ?
+
+    "#22c55e" :
+
+    zone.type === "Resistencia" ?
+
+    "#ef4444" :
+
+    "#eab308";
+
+  const strengthColor =
+
+    zone.strengthScore >= 60 ?
+
+    "#22c55e" :
+
+    zone.strengthScore >= 40 ?
+
+    "#eab308" :
+
+    "#ef4444";
+
+  function addText(
+    text,textColor="#cbd5e1",
+    bold=false
+  ){
+
+    const line =
+      document.createElement("div");
+
+    line.textContent = text;
+
+    line.style.cssText =
+
+      "font-size:13px;"+
+      "margin-top:7px;"+
+      "line-height:1.5;";
+
+    line.style.color = textColor;
+
+    if(bold){
+
+      line.style.fontWeight = "bold";
+
+    }
+
+    card.appendChild(line);
+
+    return line;
+
+  }
+
+  // Encabezado
+
+  const title = addText(
+
+    zone.label+" · "+
+
+    formatZoneNumber(zone.center)+
+
+    " USDT",
+
+    color,
+
+    true
+
+  );
+
+  title.style.fontSize = "17px";
+
+  // Limites de la zona
+
+  addText(
+
+    "Zona: "+
+
+    formatZoneNumber(zone.lower)+
+
+    " – "+
+
+    formatZoneNumber(zone.upper)+
+
+    " USDT"
+
+  );
+
+  // Fortaleza
+
+  addText(
+
+    "Fortaleza: "+
+
+    zone.strength+
+
+    " · "+
+
+    zone.strengthScore+
+
+    "/100",
+
+    strengthColor,
+
+    true
+
+  );
+
+  // Barra de fortaleza
+
+  const bar =
+    document.createElement("div");
+
+  bar.style.cssText =
+
+    "height:7px;"+
+    "background:#334155;"+
+    "border-radius:10px;"+
+    "margin-top:8px;"+
+    "overflow:hidden;";
+
+  const fill =
+    document.createElement("div");
+
+  fill.style.height = "100%";
+
+  fill.style.width =
+
+    Math.max(
+
+      0,
+
+      Math.min(100,zone.strengthScore)
+
+    )+"%";
+
+  fill.style.background =
+    strengthColor;
+
+  fill.style.borderRadius = "10px";
+
+  bar.appendChild(fill);
+
+  card.appendChild(bar);
+
+  // Contactos y pivotes
+
+  addText(
+
+    "Contactos independientes: "+
+
+    zone.contactCount
+
+  );
+
+  addText(
+
+    "Pivotes confirmados: "+
+
+    zone.pivotCount
+
+  );
+
+  addText(
+
+    "Máximos: "+zone.highs+
+
+    " | Mínimos: "+zone.lows
+
+  );
+
+  // Distancia al precio
+
+  addText(
+
+    "Distancia: "+
+
+    formatZoneNumber(zone.distance)+
+
+    " USDT ("+
+
+    formatZoneNumber(
+      zone.distancePercent
+    )+" %)"
+
+  );
+
+  // Ultimo contacto
+
+  if(zone.lastContact){
+
+    addText(
+
+      "Último contacto: hace "+
+
+      zone.contactAge+
+
+      " velas"
+
+    );
+
+  }
+
+  // Rupturas
+
+  addText(
+
+    "Ruptura: "+
+
+    (zone.breakoutState ||
+
+    "Sin ruptura detectada"),
+
+    "#fbbf24"
+
+  );
+
+  if(zone.latestBreakoutEvent){
+
+    const event =
+      zone.latestBreakoutEvent;
+
+    addText(
+
+      event.direction+" · "+
+
+      new Date(event.timestamp)
+
+        .toLocaleString("es-ES")
+
+    );
+
+  }
+
+  // Retesteos
+
+  if(zone.latestRetest){
+
+    const retest =
+      zone.latestRetest;
+
+    addText(
+
+      "Retesteo: "+retest.type+
+
+      " · "+retest.direction,
+
+      "#a78bfa"
+
+    );
+
+    addText(
+
+      new Date(retest.timestamp)
+
+        .toLocaleString("es-ES")
+
+    );
+
+  }else{
+
+    addText(
+
+      "Retesteo: sin detectar"
+
+    );
+
+  }
+
+  // Cambio de polaridad
+
+  addText(
+
+    "Polaridad: "+
+
+    (zone.polarity ||
+
+    "Sin cambio confirmado"),
+
+    zone.polarityActive ?
+
+    color : "#94a3b8"
+
+  );
+
+  // Confluencias chartistas
+
+  if(zone.bestConfluence){
+
+    const confluence =
+      zone.bestConfluence;
+
+    addText(
+
+      "🔗 "+confluence.patternName,
+
+      "#38bdf8",
+
+      true
+
+    );
+
+    addText(
+
+      "Calidad de confluencia: "+
+
+      confluence.quality
+
+    );
+
+    addText(
+
+      "Alineación direccional: "+
+
+      (confluence.aligned ?
+
+      "Sí" : "No")
+
+    );
+
+    addText(
+
+      "Confluencias detectadas: "+
+
+      zone.confluenceCount
+
+    );
+
+  }else{
+
+    addText(
+
+      "Confluencia chartista: ninguna"
+
+    );
+
+  }
+
+  return card;
+
+}
+
+function showPriceZoneLists(data){
+
+  function renderList(
+    id,zones,emptyMessage
+  ){
+
+    const container = el(id);
+
+    container.textContent = "";
+
+    if(!zones.length){
+
+      container.textContent =
+        emptyMessage;
+
+      return;
+
+    }
+
+    const maximumVisible = 5;
+
+    const visible =
+      zones.slice(0,maximumVisible);
+
+    for(const zone of visible){
+
+      container.appendChild(
+
+        createPriceZoneCard(zone)
+
+      );
+
+    }
+
+    if(zones.length >
+       maximumVisible){
+
+      const details =
+        document.createElement("details");
+
+      details.style.marginTop = "10px";
+
+      const summary =
+        document.createElement("summary");
+
+      summary.style.cssText =
+
+        "color:#38bdf8;"+
+        "cursor:pointer;"+
+        "padding:10px 0;";
+
+      summary.textContent =
+
+        "Ver "+
+
+        (zones.length-maximumVisible)+
+
+        " zonas adicionales";
+
+      details.appendChild(summary);
+
+      for(const zone of zones.slice(
+        maximumVisible
+      )){
+
+        details.appendChild(
+
+          createPriceZoneCard(zone)
+
+        );
+
+      }
+
+      container.appendChild(details);
+
+    }
+
+  }
+
+  renderList(
+
+    "resistanceZones",
+
+    data.resistances,
+
+    "No hay resistencias detectadas."
+
+  );
+
+  renderList(
+
+    "supportZones",
+
+    data.supports,
+
+    "No hay soportes detectados."
+
+  );
+
+  renderList(
+
+    "activeZones",
+
+    data.activeZones,
+
+    "El precio no está dentro "+
+    "de ninguna zona detectada."
+
+  );
+
+}
+
+function buildZonesConclusion(data){
+
+  const lines = [];
+
+  lines.push(
+
+    "Precio de la última vela cerrada: "+
+
+    formatZoneNumber(data.price)+
+
+    " USDT."
+
+  );
+
+  lines.push(
+
+    "Situación: "+data.position+"."
+
+  );
+
+  const support =
+    data.nearestSupport;
+
+  const resistance =
+    data.nearestResistance;
+
+  // Soporte mas cercano
+
+  if(support){
+
+    lines.push(
+
+      "Soporte más cercano ("+
+
+      support.label+"): "+
+
+      formatZoneNumber(support.lower)+
+
+      " - "+
+
+      formatZoneNumber(support.upper)+
+
+      " USDT. Fortaleza: "+
+
+      support.strengthScore+
+
+      "/100 ("+support.strength+")."
+
+    );
+
+  }else{
+
+    lines.push(
+
+      "No se ha detectado un soporte "+
+      "por debajo del precio."
+
+    );
+
+  }
+
+  // Resistencia mas cercana
+
+  if(resistance){
+
+    lines.push(
+
+      "Resistencia más cercana ("+
+
+      resistance.label+"): "+
+
+      formatZoneNumber(resistance.lower)+
+
+      " - "+
+
+      formatZoneNumber(resistance.upper)+
+
+      " USDT. Fortaleza: "+
+
+      resistance.strengthScore+
+
+      "/100 ("+resistance.strength+")."
+
+    );
+
+  }else{
+
+    lines.push(
+
+      "No se ha detectado una "+
+      "resistencia por encima del precio."
+
+    );
+
+  }
+
+  // Zonas activas
+
+  if(data.activeZones.length){
+
+    lines.push(
+
+      "El precio se encuentra dentro de "+
+
+      data.activeZones.length+
+
+      " zona(s) activa(s)."
+
+    );
+
+  }
+
+  // Posicion dentro del rango
+
+  if(Number.isFinite(data.rangePosition)){
+
+    lines.push(
+
+      "Posición entre soporte y "+
+      "resistencia: "+
+
+      formatZoneNumber(
+        data.rangePosition,1
+      )+" %."
+
+    );
+
+  }
+
+  // Rupturas
+
+  if(data.latestBreakoutEvent){
+
+    const event =
+      data.latestBreakoutEvent;
+
+    lines.push(
+
+      "Último evento de ruptura: "+
+
+      event.type+" · "+
+
+      event.direction+" · "+
+
+      new Date(event.timestamp)
+
+        .toLocaleString("es-ES")+"."
+
+    );
+
+  }
+
+  if(data.pendingBreakouts.length){
+
+    lines.push(
+
+      "Rupturas pendientes de "+
+      "confirmación: "+
+
+      data.pendingBreakouts.length+"."
+
+    );
+
+  }
+
+  // Retesteos
+
+  if(data.latestRetest){
+
+    lines.push(
+
+      "Último retesteo: "+
+
+      data.latestRetest.type+" · "+
+
+      data.latestRetest.direction+" · "+
+
+      new Date(data.latestRetest.timestamp)
+
+        .toLocaleString("es-ES")+"."
+
+    );
+
+  }
+
+  // Polaridad
+
+  if(data.latestActivePolarity){
+
+    lines.push(
+
+      "Cambio de polaridad vigente "+
+      "según el detector: "+
+
+      data.latestActivePolarity.type+
+
+      " en "+
+
+      formatZoneNumber(
+
+        data.latestActivePolarity.zoneCenter
+
+      )+" USDT."
+
+    );
+
+  }else{
+
+    lines.push(
+
+      "No hay cambios de polaridad "+
+      "confirmados y vigentes."
+
+    );
+
+  }
+
+  // Confluencias
+
+  if(data.bestConfluence){
+
+    const item =
+      data.bestConfluence;
+
+    lines.push(
+
+      "Principal confluencia chartista: "+
+
+      item.patternName+" · "+
+
+      item.zoneLabel+" · Calidad "+
+
+      item.quality+"."
+
+    );
+
+    lines.push(
+
+      "Alineación direccional: "+
+
+      (item.aligned ? "Sí" : "No")+"."
+
+    );
+
+  }
+
+  lines.push(
+
+    "Las zonas son estimaciones "+
+    "técnicas retrospectivas. "+
+    "Las puntuaciones no representan "+
+    "probabilidades de éxito."
+
+  );
+
+  return lines.join("\n\n");
+
+}
+
+function showPriceZoneMetrics(data){
+
+  const support =
+    data.nearestSupport;
+
+  const resistance =
+    data.nearestResistance;
+
+  // Soporte mas cercano
+
+  setMetric(
+
+    "zoneSupport",
+
+    support ?
+
+    formatZoneNumber(support.center)+
+    " USDT" : "--",
+
+    support ? "green" : "neutral"
+
+  );
+
+  // Resistencia mas cercana
+
+  setMetric(
+
+    "zoneResistance",
+
+    resistance ?
+
+    formatZoneNumber(resistance.center)+
+    " USDT" : "--",
+
+    resistance ? "red" : "neutral"
+
+  );
+
+  // Fortaleza del soporte
+
+  setMetric(
+
+    "zoneSupportStrength",
+
+    support ?
+
+    support.strengthScore+
+    "/100 · "+support.strength : "--",
+
+    support ?
+
+    support.strengthColor : "neutral"
+
+  );
+
+  // Fortaleza de resistencia
+
+  setMetric(
+
+    "zoneResistanceStrength",
+
+    resistance ?
+
+    resistance.strengthScore+
+    "/100 · "+resistance.strength : "--",
+
+    resistance ?
+
+    resistance.strengthColor : "neutral"
+
+  );
+
+  // Total de zonas
+
+  setMetric(
+
+    "zonesCount",
+
+    String(data.totalZones),
+
+    "neutral"
+
+  );
+
+  // Posicion del precio
+
+  setMetric(
+
+    "zonesPosition",
+
+    data.position,
+
+    data.positionColor
+
+  );
+
+  // Ultima ruptura
+
+  const breakout =
+    data.latestBreakoutEvent;
+
+  setMetric(
+
+    "zonesBreakout",
+
+    breakout ?
+
+    breakout.type+" · "+
+    breakout.direction :
+
+    "Sin detectar",
+
+    breakout ?
+
+    breakout.color : "neutral"
+
+  );
+
+  // Ultimo retesteo
+
+  const retest =
+    data.latestRetest;
+
+  setMetric(
+
+    "zonesRetest",
+
+    retest ?
+
+    retest.type+" · "+
+    retest.direction :
+
+    "Sin detectar",
+
+    retest ?
+
+    retest.color : "neutral"
+
+  );
+
+  // Cambio de polaridad
+
+  const polarity =
+    data.latestActivePolarity;
+
+  setMetric(
+
+    "zonesPolarity",
+
+    polarity ?
+
+    polarity.type :
+
+    "Sin cambio vigente",
+
+    polarity ?
+
+    (polarity.direction === "Alcista" ?
+
+    "green" : "red") :
+
+    "neutral"
+
+  );
+
+  // Confluencia chartista
+
+  const confluence =
+    data.bestConfluence;
+
+  setMetric(
+
+    "zonesConfluence",
+
+    confluence ?
+
+    confluence.patternName+
+    " · "+confluence.quality :
+
+    "Sin confluencia",
+
+    confluence ?
+
+    (confluence.quality === "Alta" ?
+
+    "green" : "yellow") :
+
+    "neutral"
+
+  );
+
+}
+
+function showAdvancedPriceZones(data){
+
+  // Actualizar indicadores
+
+  showPriceZoneMetrics(data);
+
+  // Mostrar listas de zonas
+
+  showPriceZoneLists(data);
+
+  // Dibujar grafico
+
+  drawPriceZones(
+
+    data.candles,
+
+    data
+
+  );
+
+  // Interpretacion tecnica
+
+  const conclusion =
+    el("zonesConclusion");
+
+  conclusion.style.whiteSpace =
+    "pre-wrap";
+
+  conclusion.style.lineHeight =
+    "1.6";
+
+  conclusion.textContent =
+
+    buildZonesConclusion(data);
+
+  // Estado del analisis
+
+  el("zonesStatus").textContent =
+
+    "Análisis completado: "+
+
+    data.symbol+" | "+
+
+    data.interval+" | "+
+
+    new Date(data.timestamp)
+
+      .toLocaleString("es-ES");
 
 }
 
