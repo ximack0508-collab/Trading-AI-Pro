@@ -958,11 +958,25 @@ function logoutApp(){
  el("refresh").checked = false;
 
  appPassword = "";
+ marketData = null;
+ 
+el("answer").geminiRequest = null;
+ 
  resetAdvancedTrend();
  resetCandlePatterns();
  resetChartFigures();
+   resetPriceZones();
+ 
  multiData = [];
-
+ metricIds.forEach(id=>{
+  el(id).textContent="--";
+ });
+ 
+el("longRR").textContent="Riesgo / beneficio: --";
+el("shortRR").textContent="Riesgo / beneficio: --";
+el("evaluation").textContent="Esperando datos.";
+el("evaluation").className="yellow";
+el("evaluationInfo").textContent="Pulsa analizar para obtener una evaluación."; 
  el("multiResults").textContent =
  "Todavía no hay datos.";
 
@@ -971,14 +985,15 @@ function logoutApp(){
 
  el("multiStatus").textContent =
  "Esperando análisis.";
- 
+ el("dataStatus").textContent = "Esperando análisis.";
  el("answer").textContent = "";
  el("question").value = "";
  el("status").textContent = "Sesión cerrada.";
  el("loginScreen").style.display = "flex";
 }
 
-let marketData=null;
+let marketData=null; 
+let zonesData = null;
 let multiData = [];
 const metricIds=[
 "price","trend","rsi","macd","signal",
@@ -1002,9 +1017,14 @@ function setMetric(id,value,color){
 function changeChart(){
 
  marketData=null;
+ 
+el("answer").geminiRequest = null;
+
   resetAdvancedTrend();
    resetCandlePatterns();
   resetChartFigures();
+    resetPriceZones();
+
   multiData = [];
 
  el("multiResults").textContent =
@@ -1343,12 +1363,41 @@ function busy(value){
 
 async function askGemini(prompt){
 
+  const request = Symbol();
+
+  el("answer").geminiRequest = request;
+
+  const sessionPassword = appPassword;
+
+  const requestMarket = el("market").value;
+
+  const requestInterval = el("interval").value;
+
+  function geminiRequestIsCurrent(){
+
+    return Boolean(appPassword) &&
+
+      appPassword === sessionPassword &&
+
+      el("answer").geminiRequest === request &&
+
+      el("market").value === requestMarket &&
+
+      el("interval").value === requestInterval;
+
+  }
+
  el("status").textContent="Gemini está analizando...";
  el("answer").textContent="";
 
  
+ try{
+
 const response=await fetch(API_URL,{
  method:"POST",
+ 
+signal: AbortSignal.timeout(60000),
+
  headers:{
   "Content-Type":"application/json",
   "X-App-Password":appPassword
@@ -1358,6 +1407,12 @@ const response=await fetch(API_URL,{
 
 
  const raw=await response.text();
+
+  if(!geminiRequestIsCurrent()){
+
+    return false;
+
+  }
 
  let data;
 
@@ -1382,6 +1437,29 @@ const response=await fetch(API_URL,{
 
  el("answer").textContent=clean;
  el("status").textContent="Análisis recibido correctamente.";
+  
+  return true;
+
+  }catch(error){
+
+    if(!geminiRequestIsCurrent()){
+
+      return false;
+
+    }
+
+    if(error.name === "TimeoutError"){
+
+      throw new Error(
+        "Gemini ha superado el tiempo máximo de espera."
+      );
+
+    }
+
+    throw error;
+
+  }
+
 }
 
 async function autoAnalyze(){
@@ -1393,13 +1471,42 @@ async function autoAnalyze(){
  el("dataStatus").textContent="Obteniendo datos...";
  el("answer").textContent="";
 
+const autoRequest = Symbol();
+
+el("answer").geminiRequest = autoRequest;
+
+const autoSession = appPassword;
+
+const autoMarket = el("market").value;
+
+const autoInterval = el("interval").value;
+
+function autoRequestIsCurrent(){
+
+  return Boolean(appPassword) &&
+    appPassword === autoSession &&
+    el("answer").geminiRequest === autoRequest &&
+    el("market").value === autoMarket &&
+    el("interval").value === autoInterval;
+
+}
+
  try{
 
-  marketData=await getData();
+  
+const freshData = await getData();
+
+if(!autoRequestIsCurrent()){
+
+  return;
+
+}
+marketData = freshData;
 
   showData(marketData);
+ 
+const geminiSuccess = await askGemini(
 
-  await askGemini(
    "Analista técnico educativo. Responde en español "+
    "con texto claro y sin Markdown. "+
    "Utiliza exclusivamente estos datos: "+
@@ -1413,18 +1520,36 @@ async function autoAnalyze(){
    "Aclara cuándo esperar y qué invalidaría cada escenario."
   );
 
- }catch(error){
+if(!geminiSuccess){
 
-  el("status").textContent="Error: "+error.message;
+  return;
 
- }finally{
+}
+
+}catch(error){
+
+  if(
+    appPassword &&
+    appPassword === autoSession &&
+    el("answer").geminiRequest !== null &&
+    el("market").value === autoMarket &&
+    el("interval").value === autoInterval
+  ){
+
+    el("status").textContent="Error: "+error.message;
+
+  }
+
+}finally{
+
   busy(false);
- }
+
+}
 }
 
 async function manualAnalyze(){
 
- if(working)return;
+ if(!appPassword || working)return;
 
  const question=el("question").value.trim();
 
@@ -1434,14 +1559,28 @@ async function manualAnalyze(){
  }
 
  busy(true);
+const manualSession = appPassword;
 
+const manualMarket = el("market").value;
+
+const manualInterval = el("interval").value;
+
+function manualRequestIsCurrent(){
+
+  return Boolean(appPassword) &&
+    appPassword === manualSession &&
+    el("answer").geminiRequest !== null &&
+    el("market").value === manualMarket &&
+    el("interval").value === manualInterval;
+
+}
  try{
 
   const context=marketData?
    JSON.stringify(marketData):
    "No hay datos técnicos disponibles.";
 
-  await askGemini(
+  const geminiSuccess = await askGemini(
    "Activo: "+el("market").value+
    ". Estrategia: "+el("strategy").value+
    ". Últimos datos obtenidos: "+context+
@@ -1449,34 +1588,89 @@ async function manualAnalyze(){
    ". Responde en español sin Markdown. "+
    "No inventes datos. Indica la antigüedad de los datos."
   );
+   if(!geminiSuccess){
 
- }catch(error){
-  el("status").textContent="Error: "+error.message;
- }finally{
+  return;
+
+}
+}catch(error){
+
+  if(manualRequestIsCurrent()){
+
+    el("status").textContent="Error: "+error.message;
+
+  }
+
+}finally{
+
   busy(false);
- }
+
+}
 }
 
 setInterval(async()=>{
 
- if(!appPassword||!el("refresh").checked||working||document.hidden)return;
+  if(!appPassword ||
+     !el("refresh").checked ||
+     working ||
+     document.hidden)return;
 
- busy(true);
+  busy(true);
 
- try{
+  const refreshRequest = Symbol();
 
-  marketData=await getData();
-  showData(marketData);
+  el("answer").geminiRequest = refreshRequest;
 
-  el("answer").textContent="";
-  el("status").textContent=
-   "Indicadores actualizados. Pulsa analizar para consultar a Gemini.";
+  const refreshSession = appPassword;
 
- }catch(error){
-  el("dataStatus").textContent="Error: "+error.message;
- }finally{
-  busy(false);
- }
+  const refreshMarket = el("market").value;
+
+  const refreshInterval = el("interval").value;
+
+  function refreshRequestIsCurrent(){
+
+    return Boolean(appPassword) &&
+      appPassword === refreshSession &&
+      el("answer").geminiRequest === refreshRequest &&
+      el("market").value === refreshMarket &&
+      el("interval").value === refreshInterval &&
+      el("refresh").checked;
+
+  }
+
+  try{
+
+    const freshData = await getData();
+
+    if(!refreshRequestIsCurrent()){
+
+      return;
+
+    }
+
+    marketData = freshData;
+
+    showData(marketData);
+
+    el("answer").textContent="";
+
+    el("status").textContent=
+      "Indicadores actualizados. Pulsa analizar para consultar la IA.";
+
+  }catch(error){
+
+    if(refreshRequestIsCurrent()){
+
+      el("dataStatus").textContent=
+        "Error: "+error.message;
+
+    }
+
+  }finally{
+
+    busy(false);
+
+  }
 
 },60000);
 
@@ -9986,6 +10180,878 @@ function showAdvancedPriceZones(data){
     new Date(data.timestamp)
 
       .toLocaleString("es-ES");
+
+}
+
+function resetPriceZones(){
+
+  zonesData = null;
+
+  const button = el("zonesButton");
+
+  button.zoneRequest = null;
+
+  button.disabled = false;
+
+  el("zonesAI").disabled = true;
+
+  el("zonesStatus").textContent =
+    "Esperando análisis.";
+
+  el("zonesChart").textContent =
+    "Gráfico pendiente de análisis.";
+
+  const metrics = [
+
+    "zoneSupport",
+
+    "zoneResistance",
+
+    "zoneSupportStrength",
+
+    "zoneResistanceStrength",
+
+    "zonesCount",
+
+    "zonesPosition",
+
+    "zonesBreakout",
+
+    "zonesRetest",
+
+    "zonesPolarity",
+
+    "zonesConfluence"
+
+  ];
+
+  for(const id of metrics){
+
+    setMetric(
+
+      id,
+
+      "--",
+
+      "neutral"
+
+    );
+
+  }
+
+  el("resistanceZones").textContent =
+    "Todavía no hay resistencias analizadas.";
+
+  el("supportZones").textContent =
+    "Todavía no hay soportes analizados.";
+
+  el("activeZones").textContent =
+    "Todavía no hay zonas activas analizadas.";
+
+  el("zonesConclusion").textContent =
+    "Interpretación pendiente.";
+
+}
+
+async function analyzePriceZones(){
+
+  if(!appPassword || working){
+
+    return;
+
+  }
+
+  resetPriceZones();
+
+  const button =
+    el("zonesButton");
+
+  const market =
+    el("market").value;
+
+  // Mercados compatibles
+
+  if(![
+
+    "BINANCE:BTCUSDT",
+
+    "BINANCE:ETHUSDT"
+
+  ].includes(market)){
+
+    el("zonesStatus").textContent =
+
+      "Detector disponible para "+
+      "Bitcoin y Ethereum.";
+
+    return;
+
+  }
+
+  const symbol =
+    market.split(":")[1];
+
+  const selected =
+    el("interval").value;
+
+  // Convertir temporalidad
+
+  const intervals = {
+
+    "5": "5m",
+
+    "15": "15m",
+
+    "60": "1h",
+
+    "240": "4h",
+
+    "D": "1d",
+
+    "1D": "1d"
+
+  };
+
+  const interval =
+    intervals[selected] || selected;
+
+  if(![
+
+    "5m",
+
+    "15m",
+
+    "1h",
+
+    "4h",
+
+    "1d"
+
+  ].includes(interval)){
+
+    el("zonesStatus").textContent =
+
+      "Temporalidad no compatible.";
+
+    return;
+
+  }
+
+  // Identificar la solicitud
+
+  const sessionPassword =
+    appPassword;
+
+  const request = Symbol();
+
+  button.zoneRequest = request;
+
+  button.disabled = true;
+
+  el("zonesAI").disabled = true;
+
+  el("zonesStatus").textContent =
+
+    "Analizando soportes y resistencias...";
+
+  function requestIsCurrent(){
+
+    return Boolean(appPassword) &&
+
+      appPassword === sessionPassword &&
+
+      button.zoneRequest === request &&
+
+      el("market").value === market &&
+
+      el("interval").value === selected;
+
+  }
+
+  try{
+
+    const data =
+      await getAdvancedPriceZones(
+
+        symbol,
+
+        interval
+
+      );
+
+    // Evitar resultados antiguos
+
+    if(!requestIsCurrent()){
+
+      return;
+
+    }
+
+    // Mostrar resultados
+
+    showAdvancedPriceZones(data);
+
+    // Guardar resultados para Gemini
+
+    zonesData = data;
+   
+     el("zonesAI").disabled = false;
+
+
+  }catch(error){
+
+    if(requestIsCurrent()){
+
+      resetPriceZones();
+
+      el("zonesStatus").textContent =
+
+        "Error: "+error.message;
+
+    }
+
+  }finally{
+
+    if(button.zoneRequest === request){
+
+      button.disabled = false;
+
+    }
+
+  }
+
+}
+
+function prepareZoneForAI(zone){
+
+  if(!zone){
+
+    return null;
+
+  }
+
+  return {
+
+    etiqueta: zone.label,
+
+    tipo: zone.type,
+
+    precioCentral: zone.center,
+
+    limiteInferior: zone.lower,
+
+    limiteSuperior: zone.upper,
+
+    fortaleza: zone.strength,
+
+    puntuacion: zone.strengthScore,
+
+    contactos: zone.contactCount,
+
+    pivotes: zone.pivotCount,
+
+    distanciaPorcentual:
+      zone.distancePercent,
+
+    antiguedadUltimoContacto:
+      zone.contactAge,
+
+    estadoRuptura:
+      zone.breakoutState,
+
+    ultimaRuptura:
+      zone.latestBreakoutEvent || null,
+
+    ultimoRetesteo:
+      zone.latestRetest || null,
+
+    polaridad:
+      zone.polarity || null,
+
+    polaridadVigente:
+      Boolean(zone.polarityActive),
+
+    confluencia:
+      zone.bestConfluence || null
+
+  };
+
+}
+
+function prepareZonesAIData(data){
+
+  return {
+
+    activo: data.symbol,
+
+    temporalidad: data.interval,
+
+    fechaUltimaVela:
+
+      new Date(data.timestamp)
+        .toISOString(),
+
+    precio: data.price,
+
+    atr: data.atr,
+
+    atrPorcentual:
+
+      data.price > 0 ?
+
+      data.atr/data.price*100 :
+
+      null,
+
+    toleranciaAgrupacion:
+      data.tolerance,
+
+    totalNiveles:
+      data.totalLevels,
+
+    totalZonas:
+      data.totalZones,
+
+    totalSoportes:
+      data.totalSupports,
+
+    totalResistencias:
+      data.totalResistances,
+
+    totalZonasActivas:
+      data.totalActiveZones,
+
+    situacionPrecio:
+      data.position,
+
+    posicionDentroRango:
+      data.rangePosition,
+
+    soporteMasCercano:
+
+      prepareZoneForAI(
+        data.nearestSupport
+      ),
+
+    resistenciaMasCercana:
+
+      prepareZoneForAI(
+        data.nearestResistance
+      ),
+
+    soporteMasFuerte:
+
+      prepareZoneForAI(
+        data.strongestSupport
+      ),
+
+    resistenciaMasFuerte:
+
+      prepareZoneForAI(
+        data.strongestResistance
+      ),
+
+    soportes:
+
+      data.supports
+        .slice(0,5)
+        .map(prepareZoneForAI),
+
+    resistencias:
+
+      data.resistances
+        .slice(0,5)
+        .map(prepareZoneForAI),
+
+    zonasActivas:
+
+      data.activeZones
+        .slice(0,5)
+        .map(prepareZoneForAI),
+
+    ultimaRupturaConfirmada:
+
+      data.latestBreakout || null,
+
+    ultimaPosibleFalsaRuptura:
+
+      data.latestFalseBreakout || null,
+
+    rupturasPendientes:
+
+      data.pendingBreakouts.slice(0,5),
+
+    ultimoRetesteo:
+
+      data.latestRetest || null,
+
+    ultimoRetesteoConfirmado:
+
+      data.latestConfirmedRetest || null,
+
+    ultimoCambioPolaridad:
+
+      data.latestPolarity || null,
+
+    polaridadesVigentes:
+
+      data.activePolarities.slice(0,5),
+
+    totalConfluencias:
+
+      data.totalConfluences,
+
+    mejorConfluencia:
+
+      data.bestConfluence || null,
+
+    mejorConfluenciaAlineada:
+
+      data.bestAlignedConfluence || null,
+
+    confluencias:
+
+      data.confluences.slice(0,5),
+
+    figurasChartistas:
+
+      data.chartPatterns.slice(0,5)
+        .map(pattern=>({
+
+          nombre: pattern.name,
+
+          direccion: pattern.direction,
+
+          estado: pattern.state,
+
+          calidad: pattern.quality,
+
+          direccionRuptura:
+            pattern.breakoutDirection,
+
+          nivelRuptura:
+            pattern.breakoutLevel,
+
+          objetivoTeorico:
+            pattern.target
+
+        }))
+
+  };
+
+}
+
+function buildZonesAIPrompt(data){
+
+  const technicalData =
+    prepareZonesAIData(data);
+
+  return `
+
+Eres el asistente de análisis técnico
+de Trading AI Pro.
+
+Tu función es interpretar soportes,
+resistencias, estructuras de precio,
+rupturas, retesteos y figuras
+chartistas.
+
+Responde exclusivamente en español,
+con lenguaje claro, profesional y
+comprensible para principiantes.
+
+DATOS TÉCNICOS:
+
+${JSON.stringify(technicalData,null,2)}
+
+REGLAS OBLIGATORIAS:
+
+1. Utiliza exclusivamente los datos
+   técnicos proporcionados.
+
+2. No inventes precios, indicadores,
+   noticias, volúmenes ni tendencias.
+
+3. No afirmes que tienes acceso al
+   mercado en tiempo real.
+
+4. Diferencia entre zonas de precio
+   y niveles exactos.
+
+5. Las puntuaciones de fortaleza
+   no son probabilidades de éxito.
+
+6. Diferencia rupturas confirmadas,
+   pendientes y posibles falsas
+   rupturas.
+
+7. Diferencia retesteos confirmados,
+   pendientes y fallidos.
+
+8. No consideres una confluencia
+   chartista como evidencia
+   independiente, porque puede
+   proceder de los mismos pivotes.
+
+9. Considera que las zonas se han
+   calculado retrospectivamente.
+
+10. No garantices resultados ni
+    rentabilidad.
+
+11. Si faltan datos, indícalo
+    claramente.
+
+12. No recomiendes apalancamiento
+    ni operaciones reales.
+
+ESTRUCTURA DEL INFORME:
+
+1. CONTEXTO TÉCNICO
+
+Indica el activo, temporalidad,
+precio de cierre y fecha del análisis.
+
+Explica la situación del precio
+respecto a las zonas detectadas.
+
+2. SOPORTES RELEVANTES
+
+Identifica los soportes más cercanos
+y los de mayor fortaleza.
+
+Indica sus límites, puntuación,
+contactos y distancia al precio.
+
+3. RESISTENCIAS RELEVANTES
+
+Identifica las resistencias más
+cercanas y las de mayor fortaleza.
+
+Explica qué condiciones permitirían
+considerar una posible superación.
+
+4. FORTALEZA DE LAS ZONAS
+
+Compara las puntuaciones, contactos,
+pivotes y antigüedad de las zonas.
+
+Explica sus limitaciones.
+
+5. RUPTURAS Y RETESTEOS
+
+Analiza los eventos detectados.
+
+Diferencia los eventos históricos
+de los que siguen pendientes.
+
+No confundas una ruptura confirmada
+por el algoritmo con una garantía
+de continuación del precio.
+
+6. CAMBIOS DE POLARIDAD
+
+Identifica posibles conversiones
+de resistencia a soporte o de
+soporte a resistencia.
+
+Distingue los cambios vigentes
+de los invalidados.
+
+7. CONFLUENCIAS CHARTISTAS
+
+Relaciona las figuras detectadas
+con las zonas correspondientes.
+
+Explica si existe alineación
+direccional y coincidencia geométrica.
+
+8. ESCENARIO ALCISTA
+
+Describe un escenario hipotético
+de continuación o rebote alcista.
+
+Incluye:
+
+- Condición de activación.
+- Zona de entrada teórica.
+- Confirmación necesaria.
+- Primer objetivo potencial.
+- Segundo objetivo, si existen datos.
+- Nivel de invalidación.
+- Riesgos del escenario.
+
+Utiliza únicamente niveles
+justificados por los datos.
+
+9. ESCENARIO BAJISTA
+
+Describe un escenario hipotético
+de continuación o rechazo bajista.
+
+Incluye:
+
+- Condición de activación.
+- Zona de entrada teórica.
+- Confirmación necesaria.
+- Primer objetivo potencial.
+- Segundo objetivo, si existen datos.
+- Nivel de invalidación.
+- Riesgos del escenario.
+
+Utiliza únicamente niveles
+justificados por los datos.
+
+10. VOLATILIDAD Y RIESGO
+
+Interpreta el ATR y el ATR porcentual.
+
+Explica cómo la volatilidad puede
+afectar a las rupturas y retesteos.
+
+No inventes probabilidades.
+
+11. CONCLUSIÓN TÉCNICA
+
+Resume si la estructura observada
+es favorable a un escenario alcista,
+bajista o de indecisión.
+
+Si los datos no permiten determinar
+una dirección, indícalo.
+
+Explica qué confirmaciones técnicas
+faltan antes de considerar válido
+cualquiera de los escenarios.
+
+Finaliza indicando que el análisis
+es educativo, retrospectivo y no
+constituye una recomendación
+financiera personalizada.
+
+Utiliza encabezados numerados,
+párrafos breves y listas sencillas.
+
+Evita tablas y repeticiones.
+
+Limita el informe a unas 900 palabras.
+
+`;
+
+}
+
+function zonesDataIsFresh(data){
+
+  if(!data){
+
+    return false;
+
+  }
+
+  const durations = {
+
+    "5m": 300000,
+
+    "15m": 900000,
+
+    "1h": 3600000,
+
+    "4h": 14400000,
+
+    "1d": 86400000
+
+  };
+
+  const duration =
+    durations[data.interval];
+
+  if(!duration){
+
+    return false;
+
+  }
+
+  const timestamp =
+    Number(data.timestamp);
+
+  if(!Number.isFinite(timestamp)){
+
+    return false;
+
+  }
+
+  const age =
+    Date.now()-timestamp;
+
+  return age >= 0 &&
+
+    age <= duration*2;
+
+}
+
+async function analyzeZonesAI(){
+
+  // Comprobar sesion
+
+  if(!appPassword || working){
+
+    return;
+
+  }
+
+  // Comprobar resultados
+
+  if(!zonesData){
+
+    el("zonesStatus").textContent =
+
+      "Primero debes detectar las zonas.";
+
+    return;
+
+  }
+
+  const data = zonesData;
+
+  const market =
+    el("market").value;
+
+  const selected =
+    el("interval").value;
+
+  const intervals = {
+
+    "5": "5m",
+
+    "15": "15m",
+
+    "60": "1h",
+
+    "240": "4h",
+
+    "D": "1d",
+
+    "1D": "1d"
+
+  };
+
+  const interval =
+    intervals[selected] || selected;
+
+  // Comprobar activo y temporalidad
+
+  if(market !== "BINANCE:"+data.symbol ||
+     interval !== data.interval){
+
+    resetPriceZones();
+
+    el("zonesStatus").textContent =
+
+      "El activo o la temporalidad "+
+      "han cambiado. Detecta las zonas "+
+      "de nuevo.";
+
+    return;
+
+  }
+
+  // Comprobar antiguedad
+
+  if(!zonesDataIsFresh(data)){
+
+    el("zonesAI").disabled = true;
+
+    el("zonesStatus").textContent =
+
+      "Los datos han caducado. "+
+      "Pulsa Detectar zonas nuevamente.";
+
+    return;
+
+  }
+
+  const button = el("zonesAI");
+
+  const detectButton =
+    el("zonesButton");
+
+  const request = Symbol();
+
+  button.zoneAIRequest = request;
+
+  button.disabled = true;
+
+  detectButton.disabled = true;
+
+  const sessionPassword =
+    appPassword;
+
+  function requestIsCurrent(){
+
+    return Boolean(appPassword) &&
+
+      appPassword === sessionPassword &&
+
+      button.zoneAIRequest === request &&
+
+      zonesData === data &&
+
+      el("market").value === market &&
+
+      el("interval").value === selected;
+
+  }
+
+  busy(true);
+
+  el("zonesStatus").textContent =
+
+    "Solicitando análisis inteligente...";
+
+  try{
+
+    const prompt =
+      buildZonesAIPrompt(data);
+
+    await askGemini(prompt);
+
+    if(!requestIsCurrent()){
+
+      return;
+
+    }
+
+    el("zonesStatus").textContent =
+
+      "Consulta a Gemini finalizada. "+
+      "Consulta el panel de inteligencia "+
+      "artificial.";
+
+  }catch(error){
+
+    if(requestIsCurrent()){
+
+      el("zonesStatus").textContent =
+
+        "Error de inteligencia artificial: "+
+        error.message;
+
+    }
+
+  }finally{
+
+    busy(false);
+
+    if(requestIsCurrent()){
+
+      detectButton.disabled = false;
+
+      button.disabled =
+        !zonesDataIsFresh(data);
+
+    }
+
+  }
 
 }
 
