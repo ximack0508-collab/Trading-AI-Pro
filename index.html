@@ -828,6 +828,7 @@ function logoutApp(){
  appPassword = "";
  resetAdvancedTrend();
  resetCandlePatterns();
+ resetChartFigures();
  multiData = [];
 
  el("multiResults").textContent =
@@ -871,6 +872,7 @@ function changeChart(){
  marketData=null;
   resetAdvancedTrend();
    resetCandlePatterns();
+  resetChartFigures();
   multiData = [];
 
  el("multiResults").textContent =
