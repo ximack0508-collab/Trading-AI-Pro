@@ -596,6 +596,160 @@ style="margin-top:15px;">
 </div>
 
 <div class="card">
+
+  <h2>📊 Análisis avanzado de volumen</h2>
+
+  <p class="note">
+    Análisis de presión compradora,
+    vendedora y confirmación de
+    movimientos mediante volumen.
+  </p>
+
+  <button id="volumeButton"
+    onclick="analyzeAdvancedVolume()">
+
+    🔍 Analizar volumen
+
+  </button>
+
+  <p id="volumeStatus">
+    Esperando análisis.
+  </p>
+
+  <div id="volumeChart"
+    style="background:#0b1220;
+    padding:12px;
+    margin-bottom:15px;
+    border-radius:12px;
+    min-height:180px;
+    overflow:hidden;">
+
+    Gráfico pendiente de análisis.
+
+  </div>
+
+  <div class="grid">
+
+    <div class="metric">
+      <span>Volumen relativo (RVOL)</span>
+      <strong id="volumeRVOL">--</strong>
+    </div>
+
+    <div class="metric">
+      <span>Actividad del volumen</span>
+      <strong id="volumeActivity">--</strong>
+    </div>
+
+    <div class="metric">
+      <span>Presión compradora</span>
+      <strong id="volumeBuyPressure">--</strong>
+    </div>
+
+    <div class="metric">
+      <span>Presión vendedora</span>
+      <strong id="volumeSellPressure">--</strong>
+    </div>
+
+    <div class="metric">
+      <span>Tendencia OBV</span>
+      <strong id="volumeOBV">--</strong>
+    </div>
+
+    <div class="metric">
+      <span>VWAP de sesión</span>
+      <strong id="volumeVWAP">--</strong>
+    </div>
+
+    <div class="metric">
+      <span>Divergencia de volumen</span>
+      <strong id="volumeDivergence">--</strong>
+    </div>
+
+    <div class="metric">
+      <span>Pico de volumen</span>
+      <strong id="volumeSpike">--</strong>
+    </div>
+
+    <div class="metric">
+      <span>Confirmación de ruptura</span>
+      <strong id="volumeBreakout">--</strong>
+    </div>
+
+    <div class="metric">
+      <span>Presión dominante</span>
+      <strong id="volumeDominance">--</strong>
+    </div>
+
+  </div>
+
+  <h3>⚖️ Presión del mercado</h3>
+
+  <div style="display:flex;
+    height:16px;
+    background:#334155;
+    border-radius:10px;
+    overflow:hidden;">
+
+    <div id="volumeBuyBar"
+      style="width:0%;
+      background:#10b981;">
+    </div>
+
+    <div id="volumeSellBar"
+      style="width:0%;
+      background:#ef4444;">
+    </div>
+
+  </div>
+
+  <div style="display:flex;
+    justify-content:space-between;
+    margin-top:10px;">
+
+    <span id="volumeBuyLabel"
+      class="green">
+      Compradora: --
+    </span>
+
+    <span id="volumeSellLabel"
+      class="red">
+      Vendedora: --
+    </span>
+
+  </div>
+
+  <h3>⚡ Eventos de volumen</h3>
+
+  <div id="volumeEvents">
+
+    Todavía no hay eventos analizados.
+
+  </div>
+
+  <h3>📋 Interpretación técnica</h3>
+
+  <div id="volumeConclusion"
+    style="background:#0b1220;
+    padding:15px;
+    margin-top:15px;
+    border-radius:12px;">
+
+    Interpretación pendiente.
+
+  </div>
+
+  <button id="volumeAI"
+    onclick="analyzeVolumeAI()"
+    style="margin-top:15px;"
+    disabled>
+
+    🤖 Analizar volumen con IA
+
+  </button>
+
+</div>
+
+<div class="card">
 <h2 class="green">🟢 Escenario alcista</h2>
 <p class="note">
 Hipótesis de ruptura de resistencia.
@@ -11052,6 +11206,4140 @@ async function analyzeZonesAI(){
     }
 
   }
+
+}
+
+// ==========================================
+// PASO 36.3 - EXTRACCION DE VOLUMEN
+// ==========================================
+
+function extractVolumeData(candles){
+
+  if(!Array.isArray(candles) ||
+     candles.length < 100){
+
+    throw new Error(
+      "No hay suficientes datos de volumen."
+    );
+
+  }
+
+  const data = candles.map((c,index)=>{
+
+    const openTime = Number(c[0]);
+    const open = Number(c[1]);
+    const high = Number(c[2]);
+    const low = Number(c[3]);
+    const close = Number(c[4]);
+
+    const volume = Number(c[5]);
+    const timestamp = Number(c[6]);
+
+    const quoteVolume = Number(c[7]);
+    const trades = Number(c[8]);
+
+    const buyVolume = Number(c[9]);
+    const buyQuoteVolume = Number(c[10]);
+
+    const values = [
+      openTime,
+      open,
+      high,
+      low,
+      close,
+      volume,
+      timestamp,
+      quoteVolume,
+      trades,
+      buyVolume,
+      buyQuoteVolume
+    ];
+
+    if(!values.every(Number.isFinite)){
+
+      throw new Error(
+        "Datos de volumen no validos."
+      );
+
+    }
+
+    if(
+      open <= 0 ||
+      high < Math.max(open,close) ||
+      low > Math.min(open,close) ||
+      low <= 0 ||
+      close <= 0 ||
+      volume < 0 ||
+      quoteVolume < 0 ||
+      trades < 0 ||
+      !Number.isInteger(trades) ||
+      buyVolume < 0 ||
+      buyVolume > volume ||
+      buyQuoteVolume < 0 ||
+      buyQuoteVolume > quoteVolume ||
+      openTime >= timestamp ||
+      timestamp >= Date.now()
+    ){
+
+      throw new Error(
+        "Vela de volumen no valida."
+      );
+
+    }
+
+    const sellVolume =
+      volume - buyVolume;
+
+    const sellQuoteVolume =
+      quoteVolume - buyQuoteVolume;
+
+    const typicalPrice =
+      (high + low + close) / 3;
+
+    const buyPercent = volume > 0
+      ? buyVolume / volume * 100
+      : null;
+
+    const sellPercent = volume > 0
+      ? sellVolume / volume * 100
+      : null;
+
+    const delta =
+      buyVolume - sellVolume;
+
+    return {
+
+      index,
+      openTime,
+      timestamp,
+
+      open,
+      high,
+      low,
+      close,
+
+      volume,
+      quoteVolume,
+      trades,
+
+      buyVolume,
+      sellVolume,
+
+      buyQuoteVolume,
+      sellQuoteVolume,
+
+      buyPercent,
+      sellPercent,
+
+      delta,
+      typicalPrice,
+
+      bullish: close > open,
+      bearish: close < open
+
+    };
+
+  });
+
+  for(let i = 1; i < data.length; i++){
+
+    if(
+      data[i].openTime !==
+      data[i-1].timestamp + 1
+    ){
+
+      throw new Error(
+        "Las velas no son consecutivas."
+      );
+
+    }
+
+  }
+
+  const latest = data[data.length-1];
+
+  return {
+
+    candles: data,
+
+    totalCandles: data.length,
+
+    latest,
+
+    price: latest.close,
+
+    timestamp: latest.timestamp
+
+  };
+
+}
+
+// ==========================================
+// PASO 36.4 - VOLUMEN RELATIVO RVOL
+// ==========================================
+
+function classifyRelativeVolume(rvol){
+
+  if(!Number.isFinite(rvol) || rvol < 0){
+
+    return {
+      activity: "No disponible",
+      color: "neutral"
+    };
+
+  }
+
+  if(rvol < 0.5){
+
+    return {
+      activity: "Muy baja",
+      color: "yellow"
+    };
+
+  }
+
+  if(rvol < 0.8){
+
+    return {
+      activity: "Baja",
+      color: "yellow"
+    };
+
+  }
+
+  if(rvol < 1.2){
+
+    return {
+      activity: "Normal",
+      color: "neutral"
+    };
+
+  }
+
+  if(rvol < 2){
+
+    return {
+      activity: "Elevada",
+      color: "green"
+    };
+
+  }
+
+  if(rvol < 3){
+
+    return {
+      activity: "Muy elevada",
+      color: "green"
+    };
+
+  }
+
+  return {
+    activity: "Excepcional",
+    color: "green"
+  };
+
+}
+
+
+function calculateRelativeVolume(
+  volumeData,
+  period = 20
+){
+
+  const candles = volumeData.candles;
+
+  if(
+    !Number.isInteger(period) ||
+    period < 1 ||
+    !Array.isArray(candles) ||
+    candles.length < period + 1
+  ){
+
+    throw new Error(
+      "Datos insuficientes para RVOL."
+    );
+
+  }
+
+  const history = candles.map((c,index)=>{
+
+    if(index < period){
+
+      return {
+        index,
+        timestamp: c.timestamp,
+        volume: c.volume,
+        averageVolume: null,
+        rvol: null,
+        activity: "No disponible",
+        color: "neutral"
+      };
+
+    }
+
+    const previous = candles.slice(
+      index - period,
+      index
+    );
+
+    const averageVolume =
+      previous.reduce(
+        (sum,item)=>sum + item.volume,
+        0
+      ) / period;
+
+    const rvol = averageVolume > 0
+      ? c.volume / averageVolume
+      : null;
+
+    const classification =
+      classifyRelativeVolume(rvol);
+
+    return {
+
+      index,
+      timestamp: c.timestamp,
+      volume: c.volume,
+
+      averageVolume,
+      rvol,
+
+      volumeChangePercent:
+        rvol !== null
+        ? (rvol - 1) * 100
+        : null,
+
+      ...classification
+
+    };
+
+  });
+
+  const latest =
+    history[history.length - 1];
+
+  return {
+
+    ...volumeData,
+
+    rvolPeriod: period,
+
+    rvolHistory: history,
+
+    currentVolume: latest.volume,
+
+    averageVolume: latest.averageVolume,
+
+    rvol: latest.rvol,
+
+    volumeActivity: latest.activity,
+
+    volumeActivityColor: latest.color,
+
+    volumeChangePercent:
+      latest.volumeChangePercent ?? null
+
+  };
+
+}
+
+// ==========================================
+// PASO 36.5 - PRESION COMPRADORA Y VENDEDORA
+// ==========================================
+
+function classifyVolumePressure(buyPercent){
+
+  if(
+    !Number.isFinite(buyPercent) ||
+    buyPercent < 0 ||
+    buyPercent > 100
+  ){
+
+    return {
+      dominance: "No disponible",
+      intensity: "No disponible",
+      color: "neutral"
+    };
+
+  }
+
+  const deltaPercent =
+    buyPercent * 2 - 100;
+
+  const absoluteDelta =
+    Math.abs(deltaPercent);
+
+  let dominance = "Equilibrada";
+  let color = "yellow";
+
+  if(buyPercent >= 55){
+
+    dominance = "Compradora";
+    color = "green";
+
+  }else if(buyPercent <= 45){
+
+    dominance = "Vendedora";
+    color = "red";
+
+  }
+
+  let intensity = "Debil";
+
+  if(absoluteDelta >= 40){
+
+    intensity = "Muy fuerte";
+
+  }else if(absoluteDelta >= 25){
+
+    intensity = "Fuerte";
+
+  }else if(absoluteDelta >= 10){
+
+    intensity = "Moderada";
+
+  }
+
+  return {
+
+    dominance,
+    intensity,
+    color,
+    deltaPercent
+
+  };
+
+}
+
+
+function calculatePressureWindow(candles){
+
+  const totalVolume = candles.reduce(
+    (sum,c)=>sum + c.volume,
+    0
+  );
+
+  const totalBuyVolume = candles.reduce(
+    (sum,c)=>sum + c.buyVolume,
+    0
+  );
+
+  const totalSellVolume =
+    totalVolume - totalBuyVolume;
+
+  const buyPercent = totalVolume > 0
+    ? totalBuyVolume / totalVolume * 100
+    : null;
+
+  const sellPercent = totalVolume > 0
+    ? totalSellVolume / totalVolume * 100
+    : null;
+
+  const delta =
+    totalBuyVolume - totalSellVolume;
+
+  const classification =
+    classifyVolumePressure(buyPercent);
+
+  return {
+
+    totalVolume,
+    totalBuyVolume,
+    totalSellVolume,
+
+    buyPercent,
+    sellPercent,
+    delta,
+
+    ...classification
+
+  };
+
+}
+
+
+function calculateVolumePressure(
+  volumeData,
+  period = 20
+){
+
+  const candles = volumeData.candles;
+
+  if(
+    !Number.isInteger(period) ||
+    period < 1 ||
+    !Array.isArray(candles) ||
+    candles.length < period * 2
+  ){
+
+    throw new Error(
+      "Datos insuficientes para presion."
+    );
+
+  }
+
+  const latest =
+    candles[candles.length - 1];
+
+  const currentPressure =
+    calculatePressureWindow([latest]);
+
+  const recentCandles =
+    candles.slice(-period);
+
+  const previousCandles =
+    candles.slice(
+      -period * 2,
+      -period
+    );
+
+  const accumulatedPressure =
+    calculatePressureWindow(
+      recentCandles
+    );
+
+  const previousPressure =
+    calculatePressureWindow(
+      previousCandles
+    );
+
+  const pressureChange =
+    accumulatedPressure.buyPercent !== null &&
+    previousPressure.buyPercent !== null
+    ? accumulatedPressure.buyPercent -
+      previousPressure.buyPercent
+    : null;
+
+  let pressureEvolution =
+    "No disponible";
+
+  if(pressureChange !== null){
+
+    if(pressureChange >= 5){
+
+      pressureEvolution =
+        "Aumenta la presion compradora";
+
+    }else if(pressureChange <= -5){
+
+      pressureEvolution =
+        "Aumenta la presion vendedora";
+
+    }else{
+
+      pressureEvolution =
+        "Presion relativamente estable";
+
+    }
+
+  }
+
+  const pressureHistory =
+    candles.map(c=>({
+
+      index: c.index,
+      timestamp: c.timestamp,
+
+      ...calculatePressureWindow([c])
+
+    }));
+
+  return {
+
+    ...volumeData,
+
+    pressurePeriod: period,
+
+    currentPressure,
+
+    accumulatedPressure,
+
+    previousPressure,
+
+    pressureChange,
+
+    pressureEvolution,
+
+    pressureHistory,
+
+    buyPressure:
+      currentPressure.buyPercent,
+
+    sellPressure:
+      currentPressure.sellPercent,
+
+    pressureDominance:
+      currentPressure.dominance,
+
+    pressureIntensity:
+      currentPressure.intensity,
+
+    pressureColor:
+      currentPressure.color,
+
+    volumeDelta:
+      currentPressure.delta
+
+  };
+
+}
+
+// ==========================================
+// PASO 36.6 - INDICADOR OBV
+// ==========================================
+
+function calculateVolumeOBV(
+  volumeData,
+  period = 20
+){
+
+  const candles = volumeData.candles;
+
+  if(
+    !Number.isInteger(period) ||
+    period < 2 ||
+    !Array.isArray(candles) ||
+    candles.length < period + 1
+  ){
+
+    throw new Error(
+      "Datos insuficientes para OBV."
+    );
+
+  }
+
+  let obv = 0;
+
+  const obvHistory = [];
+
+  for(let i = 0; i < candles.length; i++){
+
+    const current = candles[i];
+
+    let signedVolume = 0;
+
+    if(i > 0){
+
+      const previous = candles[i-1];
+
+      if(current.close > previous.close){
+
+        signedVolume = current.volume;
+
+      }else if(
+        current.close < previous.close
+      ){
+
+        signedVolume = -current.volume;
+
+      }
+
+    }
+
+    obv += signedVolume;
+
+    obvHistory.push({
+
+      index: current.index,
+
+      timestamp: current.timestamp,
+
+      price: current.close,
+
+      volume: current.volume,
+
+      signedVolume,
+
+      obv,
+
+      average: null
+
+    });
+
+    if(i >= period - 1){
+
+      const recent = obvHistory.slice(
+        i - period + 1,
+        i + 1
+      );
+
+      const average = recent.reduce(
+        (sum,item)=>sum + item.obv,
+        0
+      ) / period;
+
+      obvHistory[i].average = average;
+
+    }
+
+  }
+
+  const latest =
+    obvHistory[obvHistory.length - 1];
+
+  const previous =
+    obvHistory[obvHistory.length - 2];
+
+  const reference =
+    obvHistory[
+      obvHistory.length - 1 - period
+    ];
+
+  const obvChange =
+    latest.obv - reference.obv;
+
+  const averageChange =
+    latest.average - previous.average;
+
+  const recentVolume = candles
+    .slice(-period)
+    .reduce(
+      (sum,c)=>sum + c.volume,
+      0
+    );
+
+  const normalizedChange =
+    recentVolume > 0
+    ? obvChange / recentVolume * 100
+    : null;
+
+  let trend = "Lateral";
+  let color = "yellow";
+
+  if(normalizedChange === null){
+
+    trend = "No disponible";
+    color = "neutral";
+
+  }else if(
+    latest.obv > latest.average &&
+    averageChange > 0 &&
+    normalizedChange >= 5
+  ){
+
+    trend = "Alcista";
+    color = "green";
+
+  }else if(
+    latest.obv < latest.average &&
+    averageChange < 0 &&
+    normalizedChange <= -5
+  ){
+
+    trend = "Bajista";
+    color = "red";
+
+  }
+
+  let position = "Igual a la media";
+
+  if(latest.obv > latest.average){
+
+    position = "Por encima de la media";
+
+  }else if(latest.obv < latest.average){
+
+    position = "Por debajo de la media";
+
+  }
+
+  return {
+
+    ...volumeData,
+
+    obvPeriod: period,
+
+    obvHistory,
+
+    obv: latest.obv,
+
+    obvAverage: latest.average,
+
+    obvChange,
+
+    obvAverageChange: averageChange,
+
+    obvNormalizedChange:
+      normalizedChange,
+
+    obvTrend: trend,
+
+    obvColor: color,
+
+    obvPosition: position
+
+  };
+
+}
+
+// ==========================================
+// PASO 36.7 - INDICADOR VWAP
+// ==========================================
+
+function getVolumeSessionStart(
+  timestamp,
+  weekly = false
+){
+
+  const date = new Date(timestamp);
+
+  date.setUTCHours(0,0,0,0);
+
+  if(weekly){
+
+    const day = date.getUTCDay();
+
+    const offset = (day + 6) % 7;
+
+    date.setUTCDate(
+      date.getUTCDate() - offset
+    );
+
+  }
+
+  return date.getTime();
+
+}
+
+
+function calculateVolumeVWAP(
+  volumeData
+){
+
+  const candles = volumeData.candles;
+
+  if(
+    !Array.isArray(candles) ||
+    candles.length < 2
+  ){
+
+    throw new Error(
+      "Datos insuficientes para VWAP."
+    );
+
+  }
+
+  const candleDuration =
+    candles[1].openTime -
+    candles[0].openTime;
+
+  const weekly =
+    candleDuration >= 86400000;
+
+  let sessionStart = null;
+
+  let cumulativeVolume = 0;
+
+  let cumulativeQuoteVolume = 0;
+
+  let sessionCandles = 0;
+
+  let sessionComplete = false;
+
+  const vwapHistory = [];
+
+  for(const candle of candles){
+
+    const currentSession =
+      getVolumeSessionStart(
+        candle.openTime,
+        weekly
+      );
+
+    if(currentSession !== sessionStart){
+
+      sessionStart = currentSession;
+
+      cumulativeVolume = 0;
+
+      cumulativeQuoteVolume = 0;
+
+      sessionCandles = 0;
+
+      sessionComplete =
+        candle.openTime === sessionStart;
+
+    }
+
+    cumulativeVolume += candle.volume;
+
+    cumulativeQuoteVolume +=
+      candle.quoteVolume;
+
+    sessionCandles++;
+
+    const vwap =
+      cumulativeVolume > 0
+      ? cumulativeQuoteVolume /
+        cumulativeVolume
+      : null;
+
+    const distancePercent =
+      vwap !== null && vwap > 0
+      ? (candle.close - vwap) /
+        vwap * 100
+      : null;
+
+    vwapHistory.push({
+
+      index: candle.index,
+
+      timestamp: candle.timestamp,
+
+      price: candle.close,
+
+      sessionStart,
+
+      sessionComplete,
+
+      sessionCandles,
+
+      cumulativeVolume,
+
+      cumulativeQuoteVolume,
+
+      vwap,
+
+      distancePercent
+
+    });
+
+  }
+
+  const latest =
+    vwapHistory[vwapHistory.length-1];
+
+  let position = "No disponible";
+
+  let trend = "No disponible";
+
+  let color = "neutral";
+
+  if(latest.distancePercent !== null){
+
+    if(latest.distancePercent > 0.1){
+
+      position = "Por encima del VWAP";
+
+      trend = "Alcista";
+
+      color = "green";
+
+    }else if(
+      latest.distancePercent < -0.1
+    ){
+
+      position = "Por debajo del VWAP";
+
+      trend = "Bajista";
+
+      color = "red";
+
+    }else{
+
+      position = "Cerca del VWAP";
+
+      trend = "Neutral";
+
+      color = "yellow";
+
+    }
+
+  }
+
+  return {
+
+    ...volumeData,
+
+    vwapHistory,
+
+    vwap: latest.vwap,
+
+    vwapSession:
+      weekly ? "Semanal UTC" : "Diaria UTC",
+
+    vwapSessionStart:
+      latest.sessionStart,
+
+    vwapSessionComplete:
+      latest.sessionComplete,
+
+    vwapSessionCandles:
+      latest.sessionCandles,
+
+    vwapSessionVolume:
+      latest.cumulativeVolume,
+
+    vwapDistancePercent:
+      latest.distancePercent,
+
+    vwapPosition: position,
+
+    vwapTrend: trend,
+
+    vwapColor: color
+
+  };
+
+}
+
+// ==========================================
+// PASO 36.8 - PICOS DE VOLUMEN
+// ==========================================
+
+function classifyVolumeSpike(rvol){
+
+  if(!Number.isFinite(rvol) || rvol < 0){
+
+    return {
+      detected: false,
+      severity: "No disponible",
+      score: 0
+    };
+
+  }
+
+  if(rvol >= 5){
+
+    return {
+      detected: true,
+      severity: "Extremo",
+      score: 3
+    };
+
+  }
+
+  if(rvol >= 3){
+
+    return {
+      detected: true,
+      severity: "Excepcional",
+      score: 2
+    };
+
+  }
+
+  if(rvol >= 2){
+
+    return {
+      detected: true,
+      severity: "Elevado",
+      score: 1
+    };
+
+  }
+
+  return {
+    detected: false,
+    severity: "Sin pico",
+    score: 0
+  };
+
+}
+
+
+function detectVolumeSpikes(
+  volumeData,
+  lookback = 50
+){
+
+  const candles = volumeData.candles;
+
+  const rvolHistory =
+    volumeData.rvolHistory;
+
+  if(
+    !Number.isInteger(lookback) ||
+    lookback < 1 ||
+    !Array.isArray(candles) ||
+    !Array.isArray(rvolHistory) ||
+    candles.length === 0 ||
+    candles.length !== rvolHistory.length
+  ){
+
+    throw new Error(
+      "Datos insuficientes para picos."
+    );
+
+  }
+
+  const spikeHistory = candles.map(
+    (c,index)=>{
+
+      const relative =
+        rvolHistory[index];
+
+      const classification =
+        classifyVolumeSpike(
+          relative.rvol
+        );
+
+      const pressure =
+        classifyVolumePressure(
+          c.buyPercent
+        );
+
+      let type = classification.detected
+        ? "Pico equilibrado"
+        : classification.severity;
+
+      let color = classification.detected
+        ? "yellow"
+        : "neutral";
+
+      if(classification.detected){
+
+        if(
+          pressure.dominance ===
+          "Compradora"
+        ){
+
+          type = "Pico comprador";
+          color = "green";
+
+        }else if(
+          pressure.dominance ===
+          "Vendedora"
+        ){
+
+          type = "Pico vendedor";
+          color = "red";
+
+        }else if(
+          pressure.dominance ===
+          "No disponible"
+        ){
+
+          type = "Pico sin clasificar";
+          color = "neutral";
+
+        }
+
+      }
+
+      let priceReaction = "Neutral";
+
+      if(c.close > c.open){
+
+        priceReaction = "Alcista";
+
+      }else if(c.close < c.open){
+
+        priceReaction = "Bajista";
+
+      }
+
+      const priceChangePercent =
+        (c.close - c.open) /
+        c.open * 100;
+
+      let alignment =
+        "No aplicable";
+
+      if(classification.detected){
+
+        if(
+          (type === "Pico comprador" &&
+           priceReaction === "Alcista") ||
+
+          (type === "Pico vendedor" &&
+           priceReaction === "Bajista")
+        ){
+
+          alignment = "Alineado";
+
+        }else if(
+          (type === "Pico comprador" &&
+           priceReaction === "Bajista") ||
+
+          (type === "Pico vendedor" &&
+           priceReaction === "Alcista")
+        ){
+
+          alignment = "Contradictorio";
+
+        }else{
+
+          alignment = "Sin direccion clara";
+
+        }
+
+      }
+
+      return {
+
+        index: c.index,
+
+        timestamp: c.timestamp,
+
+        price: c.close,
+
+        volume: c.volume,
+
+        averageVolume:
+          relative.averageVolume,
+
+        rvol: relative.rvol,
+
+        buyPercent: c.buyPercent,
+
+        sellPercent: c.sellPercent,
+
+        delta: c.delta,
+
+        priceReaction,
+
+        priceChangePercent,
+
+        alignment,
+
+        type,
+
+        color,
+
+        ...classification
+
+      };
+
+    }
+  );
+
+  const recentHistory =
+    spikeHistory.slice(-lookback);
+
+  const spikes = recentHistory
+    .filter(item=>item.detected)
+    .reverse();
+
+  const buyerSpikes = spikes.filter(
+    item=>item.type === "Pico comprador"
+  );
+
+  const sellerSpikes = spikes.filter(
+    item=>item.type === "Pico vendedor"
+  );
+
+  const balancedSpikes = spikes.filter(
+    item=>item.type === "Pico equilibrado"
+  );
+
+  const unclassifiedSpikes = spikes.filter(
+    item=>item.type === "Pico sin clasificar"
+  );
+
+  const currentSpike =
+    spikeHistory[spikeHistory.length-1];
+
+  const latestSpike =
+    spikes[0] || null;
+
+  const strongestSpike = [...spikes]
+    .sort((a,b)=>
+      b.rvol - a.rvol ||
+      b.index - a.index
+    )[0] || null;
+
+  const candlesSinceSpike = latestSpike
+    ? currentSpike.index -
+      latestSpike.index
+    : null;
+
+  return {
+
+    ...volumeData,
+
+    spikeLookback: lookback,
+
+    spikeHistory,
+
+    spikes,
+
+    currentSpike,
+
+    latestSpike,
+
+    strongestSpike,
+
+    candlesSinceSpike,
+
+    totalSpikes: spikes.length,
+
+    buyerSpikes: buyerSpikes.length,
+
+    sellerSpikes: sellerSpikes.length,
+
+    balancedSpikes:
+      balancedSpikes.length,
+
+    unclassifiedSpikes:
+      unclassifiedSpikes.length,
+
+    volumeSpikeDetected:
+      currentSpike.detected,
+
+    volumeSpikeType:
+      currentSpike.type,
+
+    volumeSpikeSeverity:
+      currentSpike.severity,
+
+    volumeSpikeColor:
+      currentSpike.color
+
+  };
+
+}
+
+// ==========================================
+// PASO 36.9 - DIVERGENCIAS PRECIO Y OBV
+// ==========================================
+
+function detectVolumePivots(
+  candles,
+  strength = 3
+){
+
+  const highs = [];
+  const lows = [];
+
+  for(
+    let i = strength;
+    i < candles.length - strength;
+    i++
+  ){
+
+    const current = candles[i];
+
+    let isHigh = true;
+    let isLow = true;
+
+    for(
+      let j = i - strength;
+      j <= i + strength;
+      j++
+    ){
+
+      if(j === i) continue;
+
+      if(candles[j].high >= current.high){
+
+        isHigh = false;
+
+      }
+
+      if(candles[j].low <= current.low){
+
+        isLow = false;
+
+      }
+
+    }
+
+    if(isHigh){
+
+      highs.push({
+
+        index: i,
+
+        price: current.high,
+
+        timestamp: current.timestamp,
+
+        confirmedIndex: i + strength
+
+      });
+
+    }
+
+    if(isLow){
+
+      lows.push({
+
+        index: i,
+
+        price: current.low,
+
+        timestamp: current.timestamp,
+
+        confirmedIndex: i + strength
+
+      });
+
+    }
+
+  }
+
+  return {highs,lows};
+
+}
+
+
+function detectVolumeDivergences(
+  volumeData,
+  lookback = 80
+){
+
+  const candles = volumeData.candles;
+
+  const obvHistory =
+    volumeData.obvHistory;
+
+  if(
+    !Number.isInteger(lookback) ||
+    lookback < 20 ||
+    !Array.isArray(candles) ||
+    !Array.isArray(obvHistory) ||
+    candles.length < 100 ||
+    candles.length !== obvHistory.length
+  ){
+
+    throw new Error(
+      "Datos insuficientes para divergencias."
+    );
+
+  }
+
+  const strength = 3;
+
+  const pivots = detectVolumePivots(
+    candles,
+    strength
+  );
+
+  const lastIndex =
+    candles.length - 1;
+
+  const firstIndex = Math.max(
+    0,
+    candles.length - lookback
+  );
+
+  const divergences = [];
+
+  function evaluatePairs(points,type){
+
+    const recent = points.filter(
+      p=>p.index >= firstIndex
+    );
+
+    for(let i = 1; i < recent.length; i++){
+
+      const first = recent[i-1];
+
+      const second = recent[i];
+
+      const separation =
+        second.index - first.index;
+
+      const age =
+        lastIndex - second.index;
+
+      if(
+        separation < 5 ||
+        separation > 50 ||
+        age > 30
+      ){
+
+        continue;
+
+      }
+
+      const firstOBV =
+        obvHistory[first.index].obv;
+
+      const secondOBV =
+        obvHistory[second.index].obv;
+
+      const priceChangePercent =
+        (second.price - first.price) /
+        first.price * 100;
+
+      const obvChange =
+        secondOBV - firstOBV;
+
+      const tradedVolume = candles
+        .slice(
+          first.index + 1,
+          second.index + 1
+        )
+        .reduce(
+          (sum,c)=>sum + c.volume,
+          0
+        );
+
+      if(tradedVolume <= 0){
+
+        continue;
+
+      }
+
+      const normalizedOBVChange =
+        obvChange / tradedVolume * 100;
+
+      const bullish =
+        type === "low" &&
+        priceChangePercent <= -0.3 &&
+        normalizedOBVChange >= 5;
+
+      const bearish =
+        type === "high" &&
+        priceChangePercent >= 0.3 &&
+        normalizedOBVChange <= -5;
+
+      if(!bullish && !bearish){
+
+        continue;
+
+      }
+
+      let quality = "Moderada";
+
+      if(
+        Math.abs(priceChangePercent) >= 1 &&
+        Math.abs(normalizedOBVChange) >= 15
+      ){
+
+        quality = "Alta";
+
+      }
+
+      let state = "Vigente";
+
+      let invalidatedIndex = null;
+
+      for(
+        let j = second.confirmedIndex + 1;
+        j <= lastIndex;
+        j++
+      ){
+
+        const invalidated = bullish
+          ? candles[j].close <
+            second.price * 0.999
+          : candles[j].close >
+            second.price * 1.001;
+
+        if(invalidated){
+
+          state = "Invalidada";
+
+          invalidatedIndex = j;
+
+          break;
+
+        }
+
+      }
+
+      divergences.push({
+
+        name: bullish
+          ? "Divergencia alcista"
+          : "Divergencia bajista",
+
+        direction: bullish
+          ? "Alcista"
+          : "Bajista",
+
+        color: bullish
+          ? "green"
+          : "red",
+
+        quality,
+
+        state,
+
+        invalidatedIndex,
+
+        firstIndex: first.index,
+
+        secondIndex: second.index,
+
+        confirmedIndex:
+          second.confirmedIndex,
+
+        timestamp: second.timestamp,
+
+        confirmationTimestamp:
+          candles[
+            second.confirmedIndex
+          ].timestamp,
+
+        firstPrice: first.price,
+
+        secondPrice: second.price,
+
+        firstOBV,
+
+        secondOBV,
+
+        priceChangePercent,
+
+        obvChange,
+
+        normalizedOBVChange,
+
+        separation,
+
+        age,
+
+        description: bullish
+          ? "El precio marca un minimo inferior y el OBV aumenta entre ambos minimos."
+          : "El precio marca un maximo superior y el OBV disminuye entre ambos maximos."
+
+      });
+
+    }
+
+  }
+
+  evaluatePairs(pivots.lows,"low");
+
+  evaluatePairs(pivots.highs,"high");
+
+  divergences.sort((a,b)=>
+
+    b.secondIndex - a.secondIndex
+
+  );
+
+  const activeDivergences =
+    divergences.filter(
+      d=>d.state === "Vigente"
+    );
+
+  const bullishDivergences =
+    activeDivergences.filter(
+      d=>d.direction === "Alcista"
+    );
+
+  const bearishDivergences =
+    activeDivergences.filter(
+      d=>d.direction === "Bajista"
+    );
+
+  const latestDivergence =
+    divergences[0] || null;
+
+  const activeDivergence =
+    activeDivergences[0] || null;
+
+  const conflictingDivergences =
+    bullishDivergences.length > 0 &&
+    bearishDivergences.length > 0;
+
+  return {
+
+    ...volumeData,
+
+    divergenceLookback: lookback,
+
+    volumePivots: pivots,
+
+    divergences,
+
+    activeDivergences,
+
+    latestDivergence,
+
+    activeDivergence,
+
+    conflictingDivergences,
+
+    totalDivergences:
+      divergences.length,
+
+    totalActiveDivergences:
+      activeDivergences.length,
+
+    bullishDivergences:
+      bullishDivergences.length,
+
+    bearishDivergences:
+      bearishDivergences.length,
+
+    volumeDivergence:
+      conflictingDivergences
+      ? "Divergencias contrapuestas"
+      : activeDivergence
+        ? activeDivergence.name
+        : "No detectada",
+
+    volumeDivergenceColor:
+      conflictingDivergences
+      ? "yellow"
+      : activeDivergence
+        ? activeDivergence.color
+        : "neutral"
+
+  };
+
+}
+
+// ==========================================
+// PASO 36.10.1 - EVALUACION DE RUPTURAS
+// ==========================================
+
+function evaluateVolumeBreakout(
+  volumeData,
+  event
+){
+
+  const index = event.index;
+
+  const candles = volumeData.candles;
+
+  if(
+    !Number.isInteger(index) ||
+    index < 20 ||
+    index >= candles.length ||
+    !["Alcista","Bajista"].includes(
+      event.direction
+    )
+  ){
+
+    return null;
+
+  }
+
+  const candle = candles[index];
+
+  const relative =
+    volumeData.rvolHistory[index];
+
+  const pressure =
+    volumeData.pressureHistory[index];
+
+  const obv =
+    volumeData.obvHistory[index];
+
+  const previousOBV =
+    volumeData.obvHistory[index-1];
+
+  const vwap =
+    volumeData.vwapHistory[index];
+
+  const bullish =
+    event.direction === "Alcista";
+
+  let volumeScore = 0;
+  let pressureScore = 0;
+  let obvScore = 0;
+  let vwapScore = 0;
+
+  const rvol = relative.rvol;
+
+  if(Number.isFinite(rvol)){
+
+    if(rvol >= 2){
+
+      volumeScore = 40;
+
+    }else if(rvol >= 1.5){
+
+      volumeScore = 30;
+
+    }else if(rvol >= 1.2){
+
+      volumeScore = 20;
+
+    }else if(rvol >= 0.8){
+
+      volumeScore = 10;
+
+    }
+
+  }
+
+  const alignedPressure = bullish
+    ? pressure.buyPercent
+    : pressure.sellPercent;
+
+  if(Number.isFinite(alignedPressure)){
+
+    if(alignedPressure >= 65){
+
+      pressureScore = 30;
+
+    }else if(alignedPressure >= 55){
+
+      pressureScore = 20;
+
+    }else if(alignedPressure >= 50){
+
+      pressureScore = 10;
+
+    }
+
+  }
+
+  const obvAligned = bullish
+    ? obv.obv > previousOBV.obv
+    : obv.obv < previousOBV.obv;
+
+  const obvAboveAverage =
+    Number.isFinite(obv.average) &&
+    (
+      bullish
+      ? obv.obv > obv.average
+      : obv.obv < obv.average
+    );
+
+  if(obvAligned){
+
+    obvScore += 10;
+
+  }
+
+  if(obvAboveAverage){
+
+    obvScore += 10;
+
+  }
+
+  const vwapAligned =
+    vwap.sessionComplete &&
+    Number.isFinite(
+      vwap.distancePercent
+    ) &&
+    (
+      bullish
+      ? vwap.distancePercent > 0.1
+      : vwap.distancePercent < -0.1
+    );
+
+  if(vwapAligned){
+
+    vwapScore = 10;
+
+  }
+
+  const score =
+    volumeScore +
+    pressureScore +
+    obvScore +
+    vwapScore;
+
+  let confirmation =
+    "Respaldo insuficiente";
+
+  let color = "yellow";
+
+  if(
+    !Number.isFinite(rvol) ||
+    !Number.isFinite(alignedPressure)
+  ){
+
+    confirmation = "Datos insuficientes";
+
+    color = "neutral";
+
+  }else if(
+    score >= 75 &&
+    rvol >= 1.5 &&
+    alignedPressure >= 55
+  ){
+
+    confirmation = "Respaldo fuerte";
+
+    color = "green";
+
+  }else if(
+    score >= 50 &&
+    rvol >= 1.2 &&
+    alignedPressure >= 50
+  ){
+
+    confirmation = "Respaldo moderado";
+
+    color = "yellow";
+
+  }else if(score >= 30){
+
+    confirmation = "Respaldo debil";
+
+    color = "yellow";
+
+  }
+
+  return {
+
+    ...event,
+
+    timestamp: candle.timestamp,
+
+    price: candle.close,
+
+    rvol,
+
+    buyPercent:
+      pressure.buyPercent,
+
+    sellPercent:
+      pressure.sellPercent,
+
+    alignedPressure,
+
+    obvAligned,
+
+    obvAboveAverage,
+
+    vwapAligned,
+
+    vwapAvailable:
+      vwap.sessionComplete &&
+      Number.isFinite(vwap.vwap),
+
+    volumeScore,
+
+    pressureScore,
+
+    obvScore,
+
+    vwapScore,
+
+    score,
+
+    confirmation,
+
+    color,
+
+    age:
+      candles.length - 1 - index
+
+  };
+
+}
+
+// ==========================================
+// PASO 36.10.2 - INTEGRACION DE RUPTURAS
+// ==========================================
+
+function collectVolumeBreakoutEvents(
+  rawCandles
+){
+
+  const events = [];
+
+  const levelData =
+    detectPriceLevels(rawCandles);
+
+  const grouped =
+    groupPriceZones(
+      rawCandles,
+      levelData
+    );
+
+  const strengthened =
+    evaluateAllZoneStrengths(
+      rawCandles,
+      grouped
+    );
+
+  const classified =
+    classifyPriceZones(strengthened);
+
+  const zoneData =
+    evaluateAllZoneBreakouts(
+      rawCandles,
+      classified
+    );
+
+  for(const event of zoneData.breakoutEvents){
+
+    if(
+      event.type !==
+      "Ruptura confirmada"
+    ){
+
+      continue;
+
+    }
+
+    events.push({
+
+      source: "Zona de precio",
+
+      name: "Ruptura de zona",
+
+      direction: event.direction,
+
+      index: event.index,
+
+      level: event.level,
+
+      zoneCenter: event.zoneCenter,
+
+      zoneId: event.zoneId
+
+    });
+
+  }
+
+  const chartData =
+    calculateChartFigures(rawCandles);
+
+  for(const pattern of chartData.patterns){
+
+    if(
+      pattern.state !==
+      "Ruptura detectada" ||
+
+      !Number.isInteger(
+        pattern.breakoutIndex
+      )
+    ){
+
+      continue;
+
+    }
+
+    events.push({
+
+      source: "Figura chartista",
+
+      name: pattern.name,
+
+      direction:
+        pattern.breakoutDirection,
+
+      index: pattern.breakoutIndex,
+
+      level: pattern.breakoutLevel,
+
+      patternQuality: pattern.quality
+
+    });
+
+  }
+
+  return events;
+
+}
+
+
+function detectVolumeBreakouts(
+  volumeData,
+  rawCandles,
+  lookback = 30
+){
+
+  if(
+    !Number.isInteger(lookback) ||
+    lookback < 1 ||
+    !Array.isArray(rawCandles) ||
+    rawCandles.length !==
+      volumeData.candles.length
+  ){
+
+    throw new Error(
+      "Datos de rupturas no validos."
+    );
+
+  }
+
+  const lastIndex =
+    rawCandles.length - 1;
+
+  const firstIndex = Math.max(
+    20,
+    rawCandles.length - lookback
+  );
+
+  const events =
+    collectVolumeBreakoutEvents(
+      rawCandles
+    );
+
+  const breakouts = events
+
+    .filter(event=>
+      event.index >= firstIndex &&
+      event.index <= lastIndex
+    )
+
+    .map(event=>
+      evaluateVolumeBreakout(
+        volumeData,
+        event
+      )
+    )
+
+    .filter(event=>event !== null)
+
+    .sort((a,b)=>
+      b.index - a.index ||
+      b.score - a.score
+    );
+
+  const strongBreakouts =
+    breakouts.filter(event=>
+      event.confirmation ===
+      "Respaldo fuerte"
+    );
+
+  const moderateBreakouts =
+    breakouts.filter(event=>
+      event.confirmation ===
+      "Respaldo moderado"
+    );
+
+  const latestBreakout =
+    breakouts[0] || null;
+
+  const strongestBreakout =
+    [...breakouts].sort((a,b)=>
+      b.score - a.score ||
+      b.index - a.index
+    )[0] || null;
+
+  const currentBreakouts =
+    breakouts.filter(event=>
+      event.index === lastIndex
+    );
+
+  return {
+
+    ...volumeData,
+
+    breakoutLookback: lookback,
+
+    volumeBreakouts: breakouts,
+
+    latestVolumeBreakout:
+      latestBreakout,
+
+    strongestVolumeBreakout:
+      strongestBreakout,
+
+    currentVolumeBreakouts:
+      currentBreakouts,
+
+    totalVolumeBreakouts:
+      breakouts.length,
+
+    strongVolumeBreakouts:
+      strongBreakouts.length,
+
+    moderateVolumeBreakouts:
+      moderateBreakouts.length,
+
+    volumeBreakoutConfirmation:
+      latestBreakout
+      ? latestBreakout.confirmation
+      : "Sin ruptura reciente",
+
+    volumeBreakoutColor:
+      latestBreakout
+      ? latestBreakout.color
+      : "neutral"
+
+  };
+
+}
+
+// ==========================================
+// PASO 36.11 - GRAFICO AVANZADO DE VOLUMEN
+// ==========================================
+
+function drawAdvancedVolume(
+  volumeData
+){
+
+  const container = el("volumeChart");
+
+  container.textContent = "";
+
+  const candles = volumeData.candles;
+
+  if(
+    !Array.isArray(candles) ||
+    candles.length === 0
+  ){
+
+    container.textContent =
+      "No hay datos de volumen.";
+
+    return;
+
+  }
+
+  const visible = candles.slice(-50);
+
+  const width = 360;
+  const height = 260;
+
+  const left = 12;
+  const right = 65;
+  const top = 25;
+  const bottom = 205;
+
+  const plotWidth =
+    width - left - right;
+
+  const plotHeight =
+    bottom - top;
+
+  const step =
+    plotWidth / visible.length;
+
+  const barWidth =
+    step * 0.72;
+
+  const averages = visible.map(c=>
+
+    volumeData.rvolHistory[c.index]
+      .averageVolume
+
+  );
+
+  const maxVolume = Math.max(
+
+    0,
+
+    ...visible.map(c=>c.volume),
+
+    ...averages.filter(
+      Number.isFinite
+    )
+
+  );
+
+  if(maxVolume <= 0){
+
+    container.textContent =
+      "No hay volumen negociado.";
+
+    return;
+
+  }
+
+  const scaleMax =
+    maxVolume * 1.15;
+
+  const ns =
+    "http://www.w3.org/2000/svg";
+
+  const svg =
+    document.createElementNS(
+      ns,
+      "svg"
+    );
+
+  svg.setAttribute(
+    "viewBox",
+    `0 0 ${width} ${height}`
+  );
+
+  svg.setAttribute(
+    "width",
+    "100%"
+  );
+
+  svg.setAttribute(
+    "role",
+    "img"
+  );
+
+  svg.setAttribute(
+    "aria-label",
+    "Grafico de volumen comprador y vendedor"
+  );
+
+  function addElement(
+    tag,
+    attributes,
+    content
+  ){
+
+    const node =
+      document.createElementNS(
+        ns,
+        tag
+      );
+
+    for(const [key,value] of
+      Object.entries(attributes)
+    ){
+
+      node.setAttribute(
+        key,
+        String(value)
+      );
+
+    }
+
+    if(content !== undefined){
+
+      node.textContent = content;
+
+    }
+
+    svg.appendChild(node);
+
+    return node;
+
+  }
+
+  function x(index){
+
+    return left +
+      index * step +
+      step / 2;
+
+  }
+
+  function y(volume){
+
+    return bottom -
+      volume / scaleMax *
+      plotHeight;
+
+  }
+
+  function compactVolume(value){
+
+    return new Intl.NumberFormat(
+      "es-ES",
+      {
+        notation: "compact",
+        maximumFractionDigits: 2
+      }
+    ).format(value);
+
+  }
+
+  // Lineas y escala de volumen
+
+  for(let i = 0; i <= 4; i++){
+
+    const value =
+      scaleMax * i / 4;
+
+    const position = y(value);
+
+    addElement("line",{
+
+      x1: left,
+      y1: position,
+
+      x2: width - right,
+      y2: position,
+
+      stroke: "#334155",
+
+      "stroke-dasharray": "4 4",
+
+      "stroke-width": 0.7
+
+    });
+
+    addElement("text",{
+
+      x: width - right + 6,
+
+      y: position + 3,
+
+      fill: "#94a3b8",
+
+      "font-size": 10
+
+    },compactVolume(value));
+
+  }
+
+  // Barras compradoras y vendedoras
+
+  visible.forEach((c,i)=>{
+
+    const position =
+      x(i) - barWidth / 2;
+
+    const buyHeight =
+      c.buyVolume / scaleMax *
+      plotHeight;
+
+    const sellHeight =
+      c.sellVolume / scaleMax *
+      plotHeight;
+
+    const buyBar = addElement(
+      "rect",
+      {
+
+        x: position,
+
+        y: bottom - buyHeight,
+
+        width: barWidth,
+
+        height: buyHeight,
+
+        fill: "#10b981"
+
+      }
+    );
+
+    const sellBar = addElement(
+      "rect",
+      {
+
+        x: position,
+
+        y: bottom -
+          buyHeight -
+          sellHeight,
+
+        width: barWidth,
+
+        height: sellHeight,
+
+        fill: "#ef4444"
+
+      }
+    );
+
+    const date = new Date(
+      c.timestamp
+    ).toLocaleString("es-ES");
+
+    const buyTitle =
+      document.createElementNS(
+        ns,
+        "title"
+      );
+
+    buyTitle.textContent =
+      date +
+      " | Compra agresora: " +
+      c.buyVolume.toFixed(4);
+
+    buyBar.appendChild(buyTitle);
+
+    const sellTitle =
+      document.createElementNS(
+        ns,
+        "title"
+      );
+
+    sellTitle.textContent =
+      date +
+      " | Venta agresora: " +
+      c.sellVolume.toFixed(4);
+
+    sellBar.appendChild(sellTitle);
+
+  });
+
+  // Media movil de volumen
+
+  let averagePath = "";
+
+  let connected = false;
+
+  visible.forEach((c,i)=>{
+
+    const average =
+      averages[i];
+
+    if(!Number.isFinite(average)){
+
+      connected = false;
+
+      return;
+
+    }
+
+    averagePath +=
+      (connected ? " L " : " M ") +
+      x(i) + " " + y(average);
+
+    connected = true;
+
+  });
+
+  if(averagePath){
+
+    addElement("path",{
+
+      d: averagePath,
+
+      fill: "none",
+
+      stroke: "#fbbf24",
+
+      "stroke-width": 1.8,
+
+      "stroke-dasharray": "5 3",
+
+      "stroke-linejoin": "round"
+
+    });
+
+  }
+
+  // Marcadores de picos de volumen
+
+  visible.forEach((c,i)=>{
+
+    const spike =
+      volumeData.spikeHistory[c.index];
+
+    if(!spike || !spike.detected){
+
+      return;
+
+    }
+
+    const color =
+      spike.type === "Pico comprador"
+      ? "#10b981"
+      : spike.type === "Pico vendedor"
+        ? "#ef4444"
+        : "#fbbf24";
+
+    const marker = addElement(
+      "circle",
+      {
+
+        cx: x(i),
+
+        cy: y(c.volume) - 6,
+
+        r: 3.2,
+
+        fill: color,
+
+        stroke: "#e2e8f0",
+
+        "stroke-width": 0.7
+
+      }
+    );
+
+    const title =
+      document.createElementNS(
+        ns,
+        "title"
+      );
+
+    title.textContent =
+      spike.type +
+      " | RVOL: " +
+      spike.rvol.toFixed(2) +
+      "x | " +
+      spike.severity;
+
+    marker.appendChild(title);
+
+  });
+
+  // Identificacion de la ultima vela
+
+  addElement("line",{
+
+    x1: x(visible.length-1),
+
+    y1: top,
+
+    x2: x(visible.length-1),
+
+    y2: bottom,
+
+    stroke: "#38bdf8",
+
+    "stroke-width": 0.8,
+
+    "stroke-dasharray": "3 4",
+
+    opacity: 0.7
+
+  });
+
+  // Etiquetas temporales
+
+  function timeLabel(timestamp){
+
+    const date =
+      new Date(timestamp);
+
+    return date.toLocaleString(
+      "es-ES",
+      {
+
+        day: "2-digit",
+
+        month: "2-digit",
+
+        hour: "2-digit",
+
+        minute: "2-digit"
+
+      }
+    );
+
+  }
+
+  addElement("text",{
+
+    x: left,
+
+    y: bottom + 16,
+
+    fill: "#94a3b8",
+
+    "font-size": 9
+
+  },timeLabel(visible[0].timestamp));
+
+  addElement("text",{
+
+    x: width - right,
+
+    y: bottom + 16,
+
+    fill: "#94a3b8",
+
+    "font-size": 9,
+
+    "text-anchor": "end"
+
+  },timeLabel(
+    visible[visible.length-1].timestamp
+  ));
+
+  const unit =
+    volumeData.symbol === "BTCUSDT"
+    ? "BTC"
+    : volumeData.symbol === "ETHUSDT"
+      ? "ETH"
+      : "Activo";
+
+  addElement("text",{
+
+    x: width - 5,
+
+    y: 13,
+
+    fill: "#94a3b8",
+
+    "font-size": 10,
+
+    "text-anchor": "end"
+
+  },unit);
+
+  // Leyenda
+
+  addElement("rect",{
+
+    x: 12,
+    y: 235,
+    width: 8,
+    height: 8,
+    fill: "#10b981"
+
+  });
+
+  addElement("text",{
+
+    x: 24,
+    y: 243,
+    fill: "#10b981",
+    "font-size": 9
+
+  },"Compra");
+
+  addElement("rect",{
+
+    x: 86,
+    y: 235,
+    width: 8,
+    height: 8,
+    fill: "#ef4444"
+
+  });
+
+  addElement("text",{
+
+    x: 98,
+    y: 243,
+    fill: "#ef4444",
+    "font-size": 9
+
+  },"Venta");
+
+  addElement("line",{
+
+    x1: 155,
+    y1: 239,
+    x2: 173,
+    y2: 239,
+
+    stroke: "#fbbf24",
+
+    "stroke-dasharray": "4 2",
+
+    "stroke-width": 2
+
+  });
+
+  addElement("text",{
+
+    x: 178,
+    y: 243,
+    fill: "#fbbf24",
+    "font-size": 9
+
+  },"Media");
+
+  addElement("circle",{
+
+    cx: 248,
+    cy: 239,
+    r: 3,
+    fill: "#fbbf24"
+
+  });
+
+  addElement("text",{
+
+    x: 257,
+    y: 243,
+    fill: "#94a3b8",
+    "font-size": 9
+
+  },"Pico");
+
+  container.appendChild(svg);
+
+}
+
+// ==========================================
+// PASO 36.12.1 - MOTOR CENTRAL DE VOLUMEN
+// ==========================================
+
+function calculateAdvancedVolume(
+  rawCandles
+){
+
+  let data =
+    extractVolumeData(rawCandles);
+
+  // Volumen relativo
+
+  data = calculateRelativeVolume(
+    data,
+    20
+  );
+
+  // Presion compradora y vendedora
+
+  data = calculateVolumePressure(
+    data,
+    20
+  );
+
+  // Indicador OBV
+
+  data = calculateVolumeOBV(
+    data,
+    20
+  );
+
+  // Indicador VWAP
+
+  data = calculateVolumeVWAP(
+    data
+  );
+
+  // Picos de volumen
+
+  data = detectVolumeSpikes(
+    data,
+    50
+  );
+
+  // Divergencias de volumen
+
+  data = detectVolumeDivergences(
+    data,
+    80
+  );
+
+  // Confirmacion de rupturas
+
+  
+  data = detectVolumeBreakouts(
+    data,
+    rawCandles,
+    30
+  );
+
+  // Interpretacion tecnica automatica
+
+  data = buildVolumeInterpretation(
+    data
+  );
+
+  return data;
+
+}
+
+
+
+async function getAdvancedVolume(
+  symbol,
+  interval
+){
+
+  const supportedSymbols = [
+    "BTCUSDT",
+    "ETHUSDT"
+  ];
+
+  if(!supportedSymbols.includes(symbol)){
+
+    throw new Error(
+      "Activo no compatible con volumen."
+    );
+
+  }
+
+  const durations = {
+
+    "5m": 300000,
+
+    "15m": 900000,
+
+    "1h": 3600000,
+
+    "4h": 14400000,
+
+    "1d": 86400000
+
+  };
+
+  const duration =
+    durations[interval];
+
+  if(!duration){
+
+    throw new Error(
+      "Temporalidad no compatible."
+    );
+
+  }
+
+  const rawCandles =
+    await getMultiCandles(
+      symbol,
+      interval
+    );
+
+  if(
+    !Array.isArray(rawCandles) ||
+    rawCandles.length < 100
+  ){
+
+    throw new Error(
+      "Historial de volumen insuficiente."
+    );
+
+  }
+
+  const now = Date.now();
+
+  const latest =
+    rawCandles[rawCandles.length-1];
+
+  const timestamp =
+    Number(latest[6]);
+
+  const age =
+    now - timestamp;
+
+  if(
+    !Number.isFinite(timestamp) ||
+    age < 0 ||
+    age > duration * 2
+  ){
+
+    throw new Error(
+      "Los datos de volumen no estan actualizados."
+    );
+
+  }
+
+  // Comprobar continuidad y temporalidad
+
+  for(let i = 0; i < rawCandles.length; i++){
+
+    const candle = rawCandles[i];
+
+    const openTime =
+      Number(candle[0]);
+
+    const closeTime =
+      Number(candle[6]);
+
+    if(
+      !Number.isFinite(openTime) ||
+      !Number.isFinite(closeTime) ||
+      closeTime - openTime + 1 !== duration ||
+      closeTime >= now
+    ){
+
+      throw new Error(
+        "Temporalidad de vela incorrecta."
+      );
+
+    }
+
+    if(i > 0){
+
+      const previous =
+        rawCandles[i-1];
+
+      if(
+        openTime !==
+        Number(previous[6]) + 1
+      ){
+
+        throw new Error(
+          "Historial de volumen discontinuo."
+        );
+
+      }
+
+    }
+
+  }
+
+  const data =
+    calculateAdvancedVolume(
+      rawCandles
+    );
+
+  return {
+
+    ...data,
+
+    symbol,
+
+    interval,
+
+    duration,
+
+    timestamp,
+
+    analyzedAt: Date.now(),
+
+    volumeUnit:
+      symbol === "BTCUSDT"
+      ? "BTC"
+      : "ETH",
+
+    quoteUnit: "USDT",
+
+    source: "Binance Spot"
+
+  };
+
+}
+
+// ==========================================
+// PASO 36.12.2 - INTERPRETACION DE VOLUMEN
+// ==========================================
+
+function formatVolumeNumber(
+  value,
+  decimals = 2
+){
+
+  if(!Number.isFinite(value)){
+
+    return "No disponible";
+
+  }
+
+  return value.toLocaleString(
+    "es-ES",
+    {
+
+      minimumFractionDigits: decimals,
+
+      maximumFractionDigits: decimals
+
+    }
+  );
+
+}
+
+
+function formatVolumePercent(value){
+
+  return Number.isFinite(value)
+    ? formatVolumeNumber(value) + " %"
+    : "No disponible";
+
+}
+
+
+function evaluateVolumeAlignment(data){
+
+  let bullish = 0;
+  let bearish = 0;
+  let neutral = 0;
+  let unavailable = 0;
+
+  const signals = [];
+
+  function addSignal(name,direction){
+
+    signals.push({name,direction});
+
+    if(direction === "Alcista"){
+
+      bullish++;
+
+    }else if(direction === "Bajista"){
+
+      bearish++;
+
+    }else if(direction === "Neutral"){
+
+      neutral++;
+
+    }else{
+
+      unavailable++;
+
+    }
+
+  }
+
+  function pressureDirection(pressure){
+
+    if(pressure === "Compradora"){
+
+      return "Alcista";
+
+    }
+
+    if(pressure === "Vendedora"){
+
+      return "Bajista";
+
+    }
+
+    if(pressure === "Equilibrada"){
+
+      return "Neutral";
+
+    }
+
+    return "No disponible";
+
+  }
+
+  addSignal(
+
+    "Presion actual",
+
+    pressureDirection(
+      data.pressureDominance
+    )
+
+  );
+
+  addSignal(
+
+    "Presion acumulada",
+
+    pressureDirection(
+      data.accumulatedPressure.dominance
+    )
+
+  );
+
+  addSignal(
+
+    "OBV",
+
+    data.obvTrend === "Lateral"
+      ? "Neutral"
+      : data.obvTrend
+
+  );
+
+  addSignal(
+
+    "VWAP",
+
+    data.vwapSessionComplete
+      ? data.vwapTrend
+      : "No disponible"
+
+  );
+
+  const available =
+    bullish + bearish + neutral;
+
+  let direction = "Neutral";
+
+  let color = "yellow";
+
+  if(available < 3){
+
+    direction = "Datos insuficientes";
+
+    color = "neutral";
+
+  }else if(
+    bullish >= 3 &&
+    bullish > bearish
+  ){
+
+    direction =
+      "Predominio tecnico alcista";
+
+    color = "green";
+
+  }else if(
+    bearish >= 3 &&
+    bearish > bullish
+  ){
+
+    direction =
+      "Predominio tecnico bajista";
+
+    color = "red";
+
+  }else{
+
+    direction =
+      "Sin predominio claro";
+
+  }
+
+  return {
+
+    bullish,
+
+    bearish,
+
+    neutral,
+
+    unavailable,
+
+    available,
+
+    totalSignals: signals.length,
+
+    signals,
+
+    direction,
+
+    color
+
+  };
+
+}
+
+
+function buildVolumeInterpretation(data){
+
+  const sections = [];
+
+  function addSection(title,text,color){
+
+    sections.push({
+
+      title,
+
+      text,
+
+      color
+
+    });
+
+  }
+
+  // ACTIVIDAD DEL VOLUMEN
+
+  if(Number.isFinite(data.rvol)){
+
+    addSection(
+
+      "Actividad del volumen",
+
+      "El volumen relativo es de " +
+
+      formatVolumeNumber(data.rvol) +
+
+      "x. La actividad es " +
+
+      data.volumeActivity.toLowerCase() +
+
+      " respecto a las " +
+
+      data.rvolPeriod +
+
+      " velas anteriores.",
+
+      data.volumeActivityColor
+
+    );
+
+  }else{
+
+    addSection(
+
+      "Actividad del volumen",
+
+      "No hay una media de volumen valida.",
+
+      "neutral"
+
+    );
+
+  }
+
+  // PRESION DEL MERCADO
+
+  addSection(
+
+    "Presion del mercado",
+
+    "Compra agresora: " +
+
+    formatVolumePercent(data.buyPressure) +
+
+    ". Venta agresora: " +
+
+    formatVolumePercent(data.sellPressure) +
+
+    ". Presion dominante: " +
+
+    data.pressureDominance +
+
+    ". Intensidad: " +
+
+    data.pressureIntensity + ".",
+
+    data.pressureColor
+
+  );
+
+  // PRESION ACUMULADA
+
+  const accumulated =
+    data.accumulatedPressure;
+
+  addSection(
+
+    "Presion acumulada",
+
+    "En las ultimas " +
+
+    data.pressurePeriod +
+
+    " velas, la compra agresora representa " +
+
+    formatVolumePercent(
+      accumulated.buyPercent
+    ) +
+
+    " y la venta agresora representa " +
+
+    formatVolumePercent(
+      accumulated.sellPercent
+    ) +
+
+    ". " +
+
+    data.pressureEvolution + ".",
+
+    accumulated.color
+
+  );
+
+  // INDICADOR OBV
+
+  addSection(
+
+    "Indicador OBV",
+
+    "Tendencia OBV: " +
+
+    data.obvTrend +
+
+    ". " +
+
+    data.obvPosition +
+
+    ". Cambio normalizado: " +
+
+    formatVolumePercent(
+      data.obvNormalizedChange
+    ) + ".",
+
+    data.obvColor
+
+  );
+
+  // INDICADOR VWAP
+
+  let vwapText =
+    "Sesion: " +
+
+    data.vwapSession +
+
+    ". VWAP: " +
+
+    (
+      Number.isFinite(data.vwap)
+      ? formatVolumeNumber(data.vwap) +
+        " USDT"
+      : "No disponible"
+    ) +
+
+    ". Distancia del precio: " +
+
+    formatVolumePercent(
+      data.vwapDistancePercent
+    ) +
+
+    ". " +
+
+    data.vwapPosition + ".";
+
+  if(!data.vwapSessionComplete){
+
+    vwapText +=
+
+      " Advertencia: el historial no incluye " +
+
+      "el inicio de la sesion. " +
+
+      "El VWAP es parcial.";
+
+  }
+
+  addSection(
+
+    "Indicador VWAP",
+
+    vwapText,
+
+    data.vwapSessionComplete
+      ? data.vwapColor
+      : "yellow"
+
+  );
+
+  // PICOS DE VOLUMEN
+
+  let spikeText =
+
+    "Picos detectados en las ultimas " +
+
+    data.spikeLookback +
+
+    " velas: " +
+
+    data.totalSpikes +
+
+    ". Compradores: " +
+
+    data.buyerSpikes +
+
+    ". Vendedores: " +
+
+    data.sellerSpikes +
+
+    ". Equilibrados: " +
+
+    data.balancedSpikes +
+
+    ". Sin clasificar: " +
+
+    data.unclassifiedSpikes + ".";
+
+  if(data.volumeSpikeDetected){
+
+    spikeText +=
+
+      " Ultima vela: " +
+
+      data.volumeSpikeType +
+
+      ". Intensidad: " +
+
+      data.volumeSpikeSeverity + ".";
+
+  }else{
+
+    spikeText +=
+
+      " Ultima vela: " +
+
+      data.volumeSpikeType + ".";
+
+  }
+
+  addSection(
+
+    "Picos de volumen",
+
+    spikeText,
+
+    data.volumeSpikeColor
+
+  );
+
+  // DIVERGENCIAS
+
+  let divergenceText =
+    "No se detectan divergencias vigentes.";
+
+  if(data.conflictingDivergences){
+
+    divergenceText =
+
+      "Existen divergencias alcistas " +
+
+      "y bajistas contrapuestas. " +
+
+      "No hay una direccion clara.";
+
+  }else if(data.activeDivergence){
+
+    const divergence =
+      data.activeDivergence;
+
+    divergenceText =
+
+      divergence.name +
+
+      ". Calidad tecnica: " +
+
+      divergence.quality +
+
+      ". " +
+
+      divergence.description +
+
+      " No garantiza un cambio de tendencia.";
+
+  }
+
+  addSection(
+
+    "Divergencias de volumen",
+
+    divergenceText,
+
+    data.volumeDivergenceColor
+
+  );
+
+  // RUPTURAS
+
+  let breakoutText =
+
+    "No se detectan rupturas recientes " +
+
+    "en las estructuras analizadas.";
+
+  if(data.latestVolumeBreakout){
+
+    const breakout =
+      data.latestVolumeBreakout;
+
+    breakoutText =
+
+      breakout.name +
+
+      ". Direccion: " +
+
+      breakout.direction +
+
+      ". Origen: " +
+
+      breakout.source +
+
+      ". Antiguedad: " +
+
+      breakout.age +
+
+      " velas. " +
+
+      breakout.confirmation +
+
+      " (" +
+
+      breakout.score +
+
+      "/100 puntos).";
+
+  }
+
+  addSection(
+
+    "Respaldo de rupturas",
+
+    breakoutText,
+
+    data.volumeBreakoutColor
+
+  );
+
+  // EVALUACION GLOBAL
+
+  const alignment =
+    evaluateVolumeAlignment(data);
+
+  const globalText =
+
+    alignment.direction +
+
+    ". Indicadores alcistas: " +
+
+    alignment.bullish +
+
+    ". Bajistas: " +
+
+    alignment.bearish +
+
+    ". Neutrales: " +
+
+    alignment.neutral +
+
+    ". No disponibles: " +
+
+    alignment.unavailable +
+
+    ". Esta evaluacion es orientativa " +
+
+    "y no representa una probabilidad " +
+
+    "de exito ni una orden de operacion.";
+
+  addSection(
+
+    "Evaluacion global",
+
+    globalText,
+
+    alignment.color
+
+  );
+
+  return {
+
+    ...data,
+
+    volumeAlignment: alignment,
+
+    volumeInterpretation: sections,
+
+    volumeGlobalConclusion: globalText
+
+  };
+
+}
+
+// ==========================================
+// PASO 36.12.3 A - EVENTOS DE VOLUMEN
+// ==========================================
+
+function createVolumeEvent(
+  container,
+  title,
+  description,
+  color,
+  timestamp
+){
+
+  const item =
+    document.createElement("div");
+
+  item.style.background = "#0b1220";
+
+  item.style.padding = "12px";
+
+  item.style.marginBottom = "10px";
+
+  item.style.borderRadius = "10px";
+
+  const heading =
+    document.createElement("strong");
+
+  heading.textContent = title;
+
+  heading.className = color || "neutral";
+
+  heading.style.display = "block";
+
+  heading.style.marginBottom = "6px";
+
+  const text =
+    document.createElement("div");
+
+  text.textContent = description;
+
+  text.style.fontSize = "14px";
+
+  item.appendChild(heading);
+
+  item.appendChild(text);
+
+  if(Number.isFinite(timestamp)){
+
+    const date =
+      document.createElement("div");
+
+    date.textContent = new Date(
+      timestamp
+    ).toLocaleString("es-ES");
+
+    date.style.fontSize = "12px";
+
+    date.style.color = "#94a3b8";
+
+    date.style.marginTop = "8px";
+
+    item.appendChild(date);
+
+  }
+
+  container.appendChild(item);
+
+}
+
+
+function showVolumeEvents(data){
+
+  const container =
+    el("volumeEvents");
+
+  container.textContent = "";
+
+  const events = [];
+
+  // PICOS DE VOLUMEN
+
+  for(const spike of data.spikes.slice(0,5)){
+
+    events.push({
+
+      title: spike.type,
+
+      description:
+
+        "RVOL: " +
+
+        formatVolumeNumber(spike.rvol) +
+
+        "x | Intensidad: " +
+
+        spike.severity +
+
+        " | Compra: " +
+
+        formatVolumePercent(
+          spike.buyPercent
+        ) +
+
+        " | Venta: " +
+
+        formatVolumePercent(
+          spike.sellPercent
+        ) +
+
+        " | Reaccion del precio: " +
+
+        spike.priceReaction +
+
+        " | " +
+
+        spike.alignment,
+
+      color: spike.color,
+
+      timestamp: spike.timestamp
+
+    });
+
+  }
+
+  // DIVERGENCIAS
+
+  for(const divergence of
+    data.divergences.slice(0,5)
+  ){
+
+    events.push({
+
+      title: divergence.name,
+
+      description:
+
+        "Estado: " +
+
+        divergence.state +
+
+        " | Calidad: " +
+
+        divergence.quality +
+
+        " | Precio: " +
+
+        formatVolumePercent(
+          divergence.priceChangePercent
+        ) +
+
+        " | OBV normalizado: " +
+
+        formatVolumePercent(
+          divergence.normalizedOBVChange
+        ),
+
+      color:
+
+        divergence.state === "Vigente"
+
+        ? divergence.color
+
+        : "neutral",
+
+      timestamp:
+
+        divergence.confirmationTimestamp
+
+    });
+
+  }
+
+  // RUPTURAS
+
+  for(const breakout of
+    data.volumeBreakouts.slice(0,5)
+  ){
+
+    events.push({
+
+      title:
+
+        breakout.name +
+
+        " - " +
+
+        breakout.direction,
+
+      description:
+
+        breakout.confirmation +
+
+        " | Puntuacion: " +
+
+        breakout.score +
+
+        "/100 | RVOL: " +
+
+        (
+          Number.isFinite(breakout.rvol)
+
+          ? formatVolumeNumber(
+              breakout.rvol
+            ) + "x"
+
+          : "No disponible"
+        ) +
+
+        " | Presion alineada: " +
+
+        formatVolumePercent(
+          breakout.alignedPressure
+        ) +
+
+        " | Origen: " +
+
+        breakout.source,
+
+      color: breakout.color,
+
+      timestamp: breakout.timestamp
+
+    });
+
+  }
+
+  events.sort(
+    (a,b)=>b.timestamp-a.timestamp
+  );
+
+  if(events.length === 0){
+
+    container.textContent =
+
+      "No se detectan eventos " +
+
+      "en los periodos analizados.";
+
+    return;
+
+  }
+
+  for(const event of events){
+
+    createVolumeEvent(
+
+      container,
+
+      event.title,
+
+      event.description,
+
+      event.color,
+
+      event.timestamp
+
+    );
+
+  }
+
+}
+
+// ==========================================
+// PASO 36.12.3 B - CONCLUSIONES DE VOLUMEN
+// ==========================================
+
+function showVolumeInterpretation(data){
+
+  const container =
+    el("volumeConclusion");
+
+  container.textContent = "";
+
+  if(
+    !Array.isArray(
+      data.volumeInterpretation
+    ) ||
+
+    data.volumeInterpretation.length === 0
+  ){
+
+    container.textContent =
+
+      "Interpretacion no disponible.";
+
+    return;
+
+  }
+
+  data.volumeInterpretation.forEach(
+    (section,index)=>{
+
+      const item =
+        document.createElement("div");
+
+      item.style.padding = "12px 0";
+
+      if(index > 0){
+
+        item.style.borderTop =
+
+          "1px solid #334155";
+
+      }
+
+      const heading =
+        document.createElement("strong");
+
+      heading.textContent =
+        section.title;
+
+      heading.className =
+        section.color || "neutral";
+
+      heading.style.display = "block";
+
+      heading.style.marginBottom = "8px";
+
+      const text =
+        document.createElement("div");
+
+      text.textContent =
+        section.text;
+
+      text.style.fontSize = "14px";
+
+      text.style.lineHeight = "1.6";
+
+      item.appendChild(heading);
+
+      item.appendChild(text);
+
+      container.appendChild(item);
+
+    }
+  );
+
+}
+
+// ==========================================
+// PASO 36.12.3 C - PANEL AVANZADO DE VOLUMEN
+// ==========================================
+
+function showAdvancedVolume(data){
+
+  // VOLUMEN RELATIVO
+
+  setMetric(
+
+    "volumeRVOL",
+
+    Number.isFinite(data.rvol)
+
+    ? formatVolumeNumber(data.rvol) + "x"
+
+    : "No disponible",
+
+    data.volumeActivityColor
+
+  );
+
+  // ACTIVIDAD DEL VOLUMEN
+
+  setMetric(
+
+    "volumeActivity",
+
+    data.volumeActivity,
+
+    data.volumeActivityColor
+
+  );
+
+  // PRESION COMPRADORA
+
+  setMetric(
+
+    "volumeBuyPressure",
+
+    formatVolumePercent(
+      data.buyPressure
+    ),
+
+    Number.isFinite(data.buyPressure)
+
+    ? "green"
+
+    : "neutral"
+
+  );
+
+  // PRESION VENDEDORA
+
+  setMetric(
+
+    "volumeSellPressure",
+
+    formatVolumePercent(
+      data.sellPressure
+    ),
+
+    Number.isFinite(data.sellPressure)
+
+    ? "red"
+
+    : "neutral"
+
+  );
+
+  // INDICADOR OBV
+
+  setMetric(
+
+    "volumeOBV",
+
+    data.obvTrend,
+
+    data.obvColor
+
+  );
+
+  // INDICADOR VWAP
+
+  let vwapText = "No disponible";
+
+  if(Number.isFinite(data.vwap)){
+
+    vwapText =
+
+      formatVolumeNumber(data.vwap) +
+
+      " USDT";
+
+    if(!data.vwapSessionComplete){
+
+      vwapText += " (Parcial)";
+
+    }
+
+  }
+
+  setMetric(
+
+    "volumeVWAP",
+
+    vwapText,
+
+    !Number.isFinite(data.vwap)
+
+    ? "neutral"
+
+    : data.vwapSessionComplete
+
+      ? data.vwapColor
+
+      : "yellow"
+
+  );
+
+  // DIVERGENCIAS
+
+  setMetric(
+
+    "volumeDivergence",
+
+    data.volumeDivergence,
+
+    data.volumeDivergenceColor
+
+  );
+
+  // PICOS DE VOLUMEN
+
+  setMetric(
+
+    "volumeSpike",
+
+    data.volumeSpikeType,
+
+    data.volumeSpikeColor
+
+  );
+
+  // CONFIRMACION DE RUPTURAS
+
+  setMetric(
+
+    "volumeBreakout",
+
+    data.volumeBreakoutConfirmation,
+
+    data.volumeBreakoutColor
+
+  );
+
+  // PRESION DOMINANTE
+
+  setMetric(
+
+    "volumeDominance",
+
+    data.pressureDominance,
+
+    data.pressureColor
+
+  );
+
+  // BARRAS DE PRESION
+
+  const buy =
+
+    Number.isFinite(data.buyPressure)
+
+    ? Math.max(
+        0,
+        Math.min(100,data.buyPressure)
+      )
+
+    : 0;
+
+  const sell =
+
+    Number.isFinite(data.sellPressure)
+
+    ? Math.max(
+        0,
+        Math.min(100,data.sellPressure)
+      )
+
+    : 0;
+
+  el("volumeBuyBar").style.width =
+
+    buy + "%";
+
+  el("volumeSellBar").style.width =
+
+    sell + "%";
+
+  el("volumeBuyLabel").textContent =
+
+    "Compradora: " +
+
+    formatVolumePercent(
+      data.buyPressure
+    );
+
+  el("volumeSellLabel").textContent =
+
+    "Vendedora: " +
+
+    formatVolumePercent(
+      data.sellPressure
+    );
+
+  // REPRESENTACION GRAFICA
+
+  drawAdvancedVolume(data);
+
+  // EVENTOS DE VOLUMEN
+
+  showVolumeEvents(data);
+
+  // INTERPRETACION TECNICA
+
+  showVolumeInterpretation(data);
+
+  // ESTADO DEL ANALISIS
+
+  el("volumeStatus").textContent =
+
+    "Analisis completado | " +
+
+    data.symbol +
+
+    " | " +
+
+    data.interval +
+
+    " | Binance Spot | " +
+
+    data.totalCandles +
+
+    " velas cerradas | Ultimo cierre: " +
+
+    new Date(
+      data.timestamp
+    ).toLocaleString("es-ES");
 
 }
 
