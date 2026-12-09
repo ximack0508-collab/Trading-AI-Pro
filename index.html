@@ -1120,7 +1120,8 @@ el("answer").geminiRequest = null;
  resetCandlePatterns();
  resetChartFigures();
    resetPriceZones();
- 
+    resetAdvancedVolume();
+
  multiData = [];
  metricIds.forEach(id=>{
   el(id).textContent="--";
@@ -1147,6 +1148,7 @@ el("evaluationInfo").textContent="Pulsa analizar para obtener una evaluación.";
 }
 
 let marketData=null; 
+let volumeData = null;
 let zonesData = null;
 let multiData = [];
 const metricIds=[
@@ -1178,6 +1180,7 @@ el("answer").geminiRequest = null;
    resetCandlePatterns();
   resetChartFigures();
     resetPriceZones();
+     resetAdvancedVolume();
 
   multiData = [];
 
@@ -14032,11 +14035,12 @@ async function getAdvancedVolume(
 
   }
 
-  const rawCandles =
-    await getMultiCandles(
-      symbol,
-      interval
-    );
+  
+const rawCandles =
+  await getVolumeCandles(
+    symbol,
+    interval
+  );
 
   if(
     !Array.isArray(rawCandles) ||
@@ -15340,6 +15344,861 @@ function showAdvancedVolume(data){
     new Date(
       data.timestamp
     ).toLocaleString("es-ES");
+
+}
+
+// ==========================================
+// PASO 36.12.4 A - HISTORIAL DE VOLUMEN
+// ==========================================
+
+async function getVolumeCandles(
+  symbol,
+  interval
+){
+
+  const limit =
+    interval === "5m" ? 350 : 250;
+
+  const url =
+
+    "https://data-api.binance.vision" +
+
+    "/api/v3/klines" +
+
+    "?symbol=" +
+
+    encodeURIComponent(symbol) +
+
+    "&interval=" +
+
+    encodeURIComponent(interval) +
+
+    "&limit=" + limit;
+
+  const response = await fetch(
+
+    url,
+
+    {
+      signal: AbortSignal.timeout(15000)
+    }
+
+  );
+
+  if(!response.ok){
+
+    throw new Error(
+
+      "Binance HTTP " +
+
+      response.status
+
+    );
+
+  }
+
+  const raw = await response.json();
+
+  if(!Array.isArray(raw)){
+
+    throw new Error(
+      "Datos de Binance no validos."
+    );
+
+  }
+
+  const now = Date.now();
+
+  const candles = raw.filter(c=>
+
+    Array.isArray(c) &&
+
+    c.length >= 11 &&
+
+    Number(c[6]) < now
+
+  );
+
+  if(candles.length < 100){
+
+    throw new Error(
+      "Historial de volumen insuficiente."
+    );
+
+  }
+
+  return candles;
+
+}
+
+// ==========================================
+// PASO 36.12.4 B - BOTON ANALIZAR VOLUMEN
+// ==========================================
+
+async function analyzeAdvancedVolume(){
+
+  if(!appPassword || working){
+
+    return;
+
+  }
+
+  const button = el("volumeButton");
+
+  if(button.disabled){
+
+    return;
+
+  }
+
+  const market = el("market").value;
+
+  const selected =
+    el("interval").value;
+
+  const sessionPassword =
+    appPassword;
+
+  volumeData = null;
+
+  el("volumeAI").disabled = true;
+
+  const request = Symbol();
+
+  button.volumeRequest = request;
+
+  const metricIds = [
+
+    "volumeRVOL",
+
+    "volumeActivity",
+
+    "volumeBuyPressure",
+
+    "volumeSellPressure",
+
+    "volumeOBV",
+
+    "volumeVWAP",
+
+    "volumeDivergence",
+
+    "volumeSpike",
+
+    "volumeBreakout",
+
+    "volumeDominance"
+
+  ];
+
+  metricIds.forEach(id=>{
+
+    setMetric(id,"--","neutral");
+
+  });
+
+  el("volumeBuyBar").style.width =
+    "0%";
+
+  el("volumeSellBar").style.width =
+    "0%";
+
+  el("volumeBuyLabel").textContent =
+    "Compradora: --";
+
+  el("volumeSellLabel").textContent =
+    "Vendedora: --";
+
+  el("volumeChart").textContent =
+    "Grafico pendiente de analisis.";
+
+  el("volumeEvents").textContent =
+    "Esperando eventos de volumen.";
+
+  el("volumeConclusion").textContent =
+    "Interpretacion pendiente.";
+
+  // COMPROBAR ACTIVO
+
+  if(![
+
+    "BINANCE:BTCUSDT",
+
+    "BINANCE:ETHUSDT"
+
+  ].includes(market)){
+
+    el("volumeStatus").textContent =
+
+      "Analisis de volumen disponible " +
+
+      "para Bitcoin y Ethereum.";
+
+    return;
+
+  }
+
+  const symbol =
+    market.split(":")[1];
+
+  // CONVERTIR TEMPORALIDAD
+
+  const intervals = {
+
+    "5": "5m",
+
+    "15": "15m",
+
+    "60": "1h",
+
+    "240": "4h",
+
+    "D": "1d",
+
+    "1D": "1d"
+
+  };
+
+  const interval =
+    intervals[selected] || selected;
+
+  function requestIsCurrent(){
+
+    return Boolean(appPassword) &&
+
+      appPassword === sessionPassword &&
+
+      button.volumeRequest === request &&
+
+      el("market").value === market &&
+
+      el("interval").value === selected;
+
+  }
+
+  button.disabled = true;
+
+  el("volumeStatus").textContent =
+
+    "Descargando y analizando volumen...";
+
+  try{
+
+    const data =
+      await getAdvancedVolume(
+
+        symbol,
+
+        interval
+
+      );
+
+    if(!requestIsCurrent()){
+
+      return;
+
+    }
+
+    showAdvancedVolume(data);
+
+    volumeData = data;
+
+    el("volumeAI").disabled = false;
+
+  }catch(error){
+
+    if(requestIsCurrent()){
+
+      volumeData = null;
+
+      el("volumeAI").disabled = true;
+
+      metricIds.forEach(id=>{
+
+        setMetric(id,"--","neutral");
+
+      });
+
+      el("volumeBuyBar").style.width =
+        "0%";
+
+      el("volumeSellBar").style.width =
+        "0%";
+
+      el("volumeBuyLabel").textContent =
+        "Compradora: --";
+
+      el("volumeSellLabel").textContent =
+        "Vendedora: --";
+
+      el("volumeChart").textContent =
+        "Grafico no disponible.";
+
+      el("volumeEvents").textContent =
+        "Eventos no disponibles.";
+
+      el("volumeConclusion").textContent =
+        "Interpretacion no disponible.";
+
+      el("volumeStatus").textContent =
+
+        "Error: " + error.message;
+
+    }
+
+  }finally{
+
+    if(button.volumeRequest === request){
+
+      button.disabled = false;
+
+    }
+
+  }
+
+}
+
+// ==========================================
+// PASO 36.12.5 A - DATOS DE VOLUMEN PARA IA
+// ==========================================
+
+function buildVolumeAIPrompt(data){
+
+  const report = {
+
+    activo: data.symbol,
+
+    temporalidad: data.interval,
+
+    mercado: data.source,
+
+    ultimoCierre: new Date(
+      data.timestamp
+    ).toISOString(),
+
+    velasAnalizadas: data.totalCandles,
+
+    precio: data.price,
+
+    unidadVolumen: data.volumeUnit,
+
+    unidadPrecio: data.quoteUnit,
+
+    volumenRelativo: {
+
+      rvol: data.rvol,
+
+      periodo: data.rvolPeriod,
+
+      actividad: data.volumeActivity,
+
+      volumenActual: data.currentVolume,
+
+      volumenMedio: data.averageVolume
+
+    },
+
+    presion: {
+
+      actual: data.currentPressure,
+
+      acumulada: data.accumulatedPressure,
+
+      periodo: data.pressurePeriod,
+
+      evolucion: data.pressureEvolution,
+
+      cambio: data.pressureChange
+
+    },
+
+    obv: {
+
+      tendencia: data.obvTrend,
+
+      posicion: data.obvPosition,
+
+      valor: data.obv,
+
+      media: data.obvAverage,
+
+      cambioNormalizado:
+        data.obvNormalizedChange
+
+    },
+
+    vwap: {
+
+      valor: data.vwap,
+
+      sesion: data.vwapSession,
+
+      sesionCompleta:
+        data.vwapSessionComplete,
+
+      distanciaPorcentual:
+        data.vwapDistancePercent,
+
+      posicion: data.vwapPosition,
+
+      tendencia: data.vwapTrend
+
+    },
+
+    picos: {
+
+      total: data.totalSpikes,
+
+      compradores: data.buyerSpikes,
+
+      vendedores: data.sellerSpikes,
+
+      equilibrados: data.balancedSpikes,
+
+      actual: data.currentSpike,
+
+      ultimo: data.latestSpike,
+
+      masFuerte: data.strongestSpike,
+
+      recientes: data.spikes.slice(0,5)
+
+    },
+
+    divergencias: {
+
+      total: data.totalDivergences,
+
+      vigentes: data.totalActiveDivergences,
+
+      contrapuestas:
+        data.conflictingDivergences,
+
+      recientes:
+        data.divergences.slice(0,5)
+
+    },
+
+    rupturas: {
+
+      total: data.totalVolumeBreakouts,
+
+      fuertes: data.strongVolumeBreakouts,
+
+      moderadas:
+        data.moderateVolumeBreakouts,
+
+      ultima: data.latestVolumeBreakout,
+
+      recientes:
+        data.volumeBreakouts.slice(0,5)
+
+    },
+
+    alineacion: data.volumeAlignment,
+
+    conclusionAutomatica:
+      data.volumeGlobalConclusion
+
+  };
+
+  return `
+
+Actua como analista tecnico especializado
+en volumen de mercados financieros.
+
+Analiza exclusivamente los datos
+proporcionados por Trading AI Pro.
+
+Redacta el informe completamente
+en espanol, de manera clara y profesional.
+
+DATOS DEL MOTOR DE VOLUMEN:
+
+${JSON.stringify(report,null,2)}
+
+ESTRUCTURA DEL INFORME:
+
+1. Resumen del mercado y temporalidad.
+
+2. Actividad del volumen y RVOL.
+
+3. Presion compradora y vendedora,
+   actual y acumulada.
+
+4. Interpretacion del indicador OBV.
+
+5. Interpretacion del VWAP y posicion
+   del precio respecto a este indicador.
+
+6. Picos de volumen y su relacion
+   con el movimiento del precio.
+
+7. Divergencias vigentes y posibles
+   contradicciones.
+
+8. Respaldo de rupturas mediante volumen.
+
+9. Alineacion general de los indicadores.
+
+10. Escenario alcista condicionado.
+
+11. Escenario bajista condicionado.
+
+12. Riesgos, invalidaciones y conclusion.
+
+REGLAS OBLIGATORIAS:
+
+- No inventes precios ni indicadores.
+
+- No inventes soportes, resistencias,
+  entradas, objetivos o stop loss.
+
+- Utiliza exclusivamente los datos
+  proporcionados.
+
+- Diferencia los datos actuales
+  de los eventos historicos.
+
+- Un VWAP parcial no debe utilizarse
+  como confirmacion completa.
+
+- El volumen elevado no implica
+  necesariamente una direccion.
+
+- La presion agresora no representa
+  el numero de compradores o vendedores.
+
+- Las puntuaciones tecnicas no son
+  probabilidades de exito.
+
+- Los indicadores pueden estar
+  relacionados entre si.
+
+- Las rupturas detectadas retrospectivamente
+  no equivalen a senales historicas
+  verificadas en tiempo real.
+
+- No garantices resultados.
+
+- No emitas ordenes de compra o venta.
+
+- Si faltan datos, indicalo claramente.
+
+- Termina con una conclusion educativa
+  y orientativa.
+
+`;
+
+}
+
+// ==========================================
+// PASO 36.12.5 B - ANALISIS DE VOLUMEN CON IA
+// ==========================================
+
+async function analyzeVolumeAI(){
+
+  if(!appPassword || working){
+
+    return;
+
+  }
+
+  const button = el("volumeAI");
+
+  if(button.disabled){
+
+    return;
+
+  }
+
+  if(!volumeData){
+
+    el("volumeStatus").textContent =
+
+      "Primero debes analizar el volumen.";
+
+    return;
+
+  }
+
+  const data = volumeData;
+
+  const market = el("market").value;
+
+  const selected = el("interval").value;
+
+  const sessionPassword = appPassword;
+
+  const intervals = {
+
+    "5": "5m",
+
+    "15": "15m",
+
+    "60": "1h",
+
+    "240": "4h",
+
+    "D": "1d",
+
+    "1D": "1d"
+
+  };
+
+  const interval =
+    intervals[selected] || selected;
+
+  // COMPROBAR ACTIVO Y TEMPORALIDAD
+
+  if(
+
+    market !== "BINANCE:" + data.symbol ||
+
+    interval !== data.interval
+
+  ){
+
+    el("volumeStatus").textContent =
+
+      "El activo o la temporalidad han " +
+
+      "cambiado. Analiza el volumen de nuevo.";
+
+    return;
+
+  }
+
+  // COMPROBAR ANTIGUEDAD DE LOS DATOS
+
+  const age =
+    Date.now() - data.timestamp;
+
+  if(
+
+    !Number.isFinite(age) ||
+
+    !Number.isFinite(data.duration) ||
+
+    age < 0 ||
+
+    age > data.duration * 2
+
+  ){
+
+    el("volumeStatus").textContent =
+
+      "Los datos de volumen estan " +
+
+      "desactualizados. Repite el analisis.";
+
+    return;
+
+  }
+
+  // IDENTIFICADOR DE PETICION
+
+  const request = Symbol();
+
+  button.volumeAIRequest = request;
+
+  function requestIsCurrent(){
+
+    return Boolean(appPassword) &&
+
+      appPassword === sessionPassword &&
+
+      button.volumeAIRequest === request &&
+
+      volumeData === data &&
+
+      el("market").value === market &&
+
+      el("interval").value === selected;
+
+  }
+
+  button.disabled = true;
+
+  el("volumeButton").disabled = true;
+
+  busy(true);
+
+  el("volumeStatus").textContent =
+
+    "Gemini esta interpretando " +
+
+    "los indicadores de volumen...";
+
+  try{
+
+    const prompt =
+      buildVolumeAIPrompt(data);
+
+    const success =
+      await askGemini(prompt);
+
+    if(!requestIsCurrent()){
+
+      return;
+
+    }
+
+    if(!success){
+
+      el("volumeStatus").textContent =
+
+        "No se pudo completar el analisis " +
+
+        "con Gemini. Revisa el apartado de IA.";
+
+      return;
+
+    }
+
+    el("volumeStatus").textContent =
+
+      "Analisis de volumen con Gemini " +
+
+      "completado correctamente.";
+
+    // DESPLAZAMIENTO AUTOMATICO AL INFORME
+
+    el("answer").scrollIntoView({
+
+      behavior: "smooth",
+
+      block: "start"
+
+    });
+
+  }catch(error){
+
+    if(requestIsCurrent()){
+
+      el("volumeStatus").textContent =
+
+        "Error de Gemini: " +
+
+        error.message;
+
+    }
+
+  
+}finally{
+
+  if(button.volumeAIRequest === request){
+
+    button.disabled = !volumeData;
+
+    el("volumeButton").disabled = false;
+
+    busy(false);
+
+  }else if(
+    el("answer").geminiRequest === null
+  ){
+
+    busy(false);
+
+  }
+
+}
+
+
+}
+
+// ==========================================
+// PASO 36.13 - REINICIO DEL MODULO DE VOLUMEN
+// ==========================================
+
+function resetAdvancedVolume(){
+
+  // ELIMINAR DATOS TEMPORALES
+
+  volumeData = null;
+
+  // INVALIDAR PETICIONES PENDIENTES
+
+  el("volumeButton").volumeRequest = null;
+
+  el("volumeAI").volumeAIRequest = null;
+
+  // RESTABLECER BOTONES
+
+  el("volumeButton").disabled = false;
+
+  el("volumeAI").disabled = true;
+
+  // RESTABLECER METRICAS
+
+  const volumeMetricIds = [
+
+    "volumeRVOL",
+
+    "volumeActivity",
+
+    "volumeBuyPressure",
+
+    "volumeSellPressure",
+
+    "volumeOBV",
+
+    "volumeVWAP",
+
+    "volumeDivergence",
+
+    "volumeSpike",
+
+    "volumeBreakout",
+
+    "volumeDominance"
+
+  ];
+
+  volumeMetricIds.forEach(id=>{
+
+    setMetric(id,"--","neutral");
+
+  });
+
+  // RESTABLECER BARRAS DE PRESION
+
+  el("volumeBuyBar").style.width =
+    "0%";
+
+  el("volumeSellBar").style.width =
+    "0%";
+
+  el("volumeBuyLabel").textContent =
+    "Compradora: --";
+
+  el("volumeSellLabel").textContent =
+    "Vendedora: --";
+
+  // LIMPIAR GRAFICO
+
+  el("volumeChart").textContent =
+
+    "Grafico pendiente de analisis.";
+
+  // LIMPIAR EVENTOS
+
+  el("volumeEvents").textContent =
+
+    "Todavia no hay eventos analizados.";
+
+  // LIMPIAR CONCLUSIONES
+
+  el("volumeConclusion").textContent =
+
+    "Interpretacion pendiente.";
+
+  // RESTABLECER ESTADO
+
+  el("volumeStatus").textContent =
+
+    "Esperando analisis.";
 
 }
 
